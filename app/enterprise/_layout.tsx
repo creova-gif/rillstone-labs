@@ -10,7 +10,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, usePathname, useRouter, Redirect } from 'expo-router';
 import { Building2, ArrowLeft, FlaskConical } from 'lucide-react-native';
 import { COLORS } from '../../constants/colors';
 import { EnterpriseShell } from '../../components/enterprise/EnterpriseShell';
@@ -19,6 +19,7 @@ import { hydrateCoopMembers } from '../../lib/enterprise/memberSync';
 import { hydrateEnterpriseDeliveries } from '../../lib/enterprise/deliverySync';
 import { hydrateEudrLots } from '../../lib/enterprise/lotSync';
 import { hydrateApprovals } from '../../lib/enterprise/approvals';
+import { canAccessEnterpriseRoute, ENTERPRISE_HOME } from '../../lib/enterprise/permissions';
 import { useKilimoStore } from '../../store/useKilimoStore';
 import { useEnterpriseStore } from '../../store/useEnterpriseStore';
 
@@ -78,6 +79,8 @@ export default function EnterpriseLayout() {
   const hasServerOrgs = useEnterpriseStore((s) =>
     s.organizations.some((o) => o.source === 'server')
   );
+  const pathname = usePathname();
+  const activeRole = useEnterpriseStore((s) => s.activeRole);
   const [hydrationStatus, setHydrationStatus] = useState<HydrationStatus | 'pending'>('pending');
 
   useEffect(() => {
@@ -117,6 +120,13 @@ export default function EnterpriseLayout() {
   const allowed = isDemoMode || hydrationStatus === 'hydrated' || hasServerOrgs;
   if (!allowed) {
     return <AccessDenied />;
+  }
+
+  // Role gate: real sessions may only reach routes their staff role permits.
+  // Demo sessions bypass (the sandbox showcases every surface); RLS on the
+  // server remains the real enforcement either way.
+  if (!canAccessEnterpriseRoute(activeRole, pathname, isDemoMode)) {
+    return <Redirect href={ENTERPRISE_HOME as never} />;
   }
 
   return (

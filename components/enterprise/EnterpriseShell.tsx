@@ -35,6 +35,8 @@ import {
 } from 'lucide-react-native';
 import { COLORS, withAlpha } from '../../constants/colors';
 import { useEnterpriseLayout } from '../../lib/enterprise/useEnterpriseLayout';
+import { canAccessEnterpriseRoute } from '../../lib/enterprise/permissions';
+import { useKilimoStore } from '../../store/useKilimoStore';
 import {
   useEnterpriseStore,
   type EnterpriseOrg,
@@ -129,6 +131,14 @@ function SidebarContent({
   const router = useRouter();
   const activeOrg = useEnterpriseStore((s) => s.organizations.find((o) => o.id === s.activeOrgId));
   const activeRole = useEnterpriseStore((s) => s.activeRole);
+  const isDemoMode = useKilimoStore((s) => s.isDemoMode);
+
+  const visibleGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter((item) =>
+      canAccessEnterpriseRoute(activeRole, item.href, isDemoMode)
+    ),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <View style={styles.sidebarInner}>
@@ -160,7 +170,7 @@ function SidebarContent({
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 16 }}
       >
-        {NAV_GROUPS.map((group) => (
+        {visibleGroups.map((group) => (
           <View key={group.title} style={styles.navGroup}>
             {!collapsed && <Text style={styles.navGroupTitle}>{group.title.toUpperCase()}</Text>}
             {collapsed && <View style={styles.navGroupRule} />}
