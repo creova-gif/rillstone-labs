@@ -74,6 +74,7 @@ import {
   EnterpriseOrg as _EnterpriseOrg,
   SourcedLot,
   CoOpMember,
+  EnterpriseDelivery,
 } from '../../store/useEnterpriseStore';
 import PageScaffold, { GlassCard } from '../../components/PageScaffold';
 import { InputSupplierOrchestrator } from '../../lib/supply/inputSupplierOrchestrator';
@@ -81,6 +82,10 @@ import { useApprovalsStore, requestApproval } from '../../lib/enterprise/approva
 import { refreshPendingPayoutBatches } from '../../lib/payments/payoutDispatch';
 import { pushCoopMember } from '../../lib/enterprise/memberSync';
 import SyncBadge from '../../components/enterprise/SyncBadge';
+import {
+  EnterpriseDataTable,
+  type DataTableColumn,
+} from '../../components/enterprise/EnterpriseDataTable';
 import { formatMoney } from '../../lib/markets';
 
 const enterpriseSupplierOrchestrator = new InputSupplierOrchestrator();
@@ -358,6 +363,88 @@ export default function EnterpriseSaaSWebScreen() {
       return matchOrg && matchGrade && matchSearch;
     });
   }, [deliveries, activeOrg, activeOrgId, gradeFilter, searchQuery]);
+
+  // Dense operational table for the intake stream on desktop widths;
+  // compact widths keep the card list below.
+  const deliveryTableColumns = useMemo<DataTableColumn<EnterpriseDelivery>[]>(
+    () => [
+      {
+        key: 'farmer',
+        header: 'Farmer',
+        render: (d) => (
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+              {d.farmerName}
+            </Text>
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+              #{d.memberNumber} • {d.variety} • {new Date(d.createdAt).toLocaleTimeString()}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'weights',
+        header: 'Gross / Tare',
+        width: 100,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }}>
+            {d.grossWeightKg.toFixed(1)} / {d.tareWeightKg.toFixed(1)} kg
+          </Text>
+        ),
+      },
+      {
+        key: 'net',
+        header: 'Net',
+        width: 76,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
+            {d.netWeightKg.toFixed(1)} kg
+          </Text>
+        ),
+      },
+      {
+        key: 'grade',
+        header: 'Grade',
+        width: 80,
+        align: 'center',
+        render: (d) => (
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '700',
+              color: d.grade === 'grade_1_cherry' ? colors.primary : colors.error,
+            }}
+          >
+            {d.grade === 'grade_1_cherry' ? 'Grade 1' : 'Buni'}
+          </Text>
+        ),
+      },
+      {
+        key: 'receipt',
+        header: 'Receipt',
+        width: 120,
+        render: (d) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }} numberOfLines={1}>
+            REC #{d.receiptChecksum}
+          </Text>
+        ),
+      },
+      {
+        key: 'advance',
+        header: 'Advance',
+        width: 104,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+            {formatMoney(d.totalAdvanceKes, market, { form: 'code' })}
+          </Text>
+        ),
+      },
+    ],
+    [colors, market]
+  );
 
   // Execute Payout Handler with error boundary
   const handleExecutePayout = () => {
@@ -1131,7 +1218,15 @@ export default function EnterpriseSaaSWebScreen() {
 
                 {/* Deliveries Stream */}
                 <View style={{ gap: 10 }}>
-                  {filteredDeliveries.length === 0 ? (
+                  {isDesktop ? (
+                    <EnterpriseDataTable
+                      columns={deliveryTableColumns}
+                      rows={filteredDeliveries.slice(0, 50)}
+                      rowKey={(d) => d.id}
+                      colors={colors}
+                      emptyMessage="Hakuna Tiketi Zilizopatikana"
+                    />
+                  ) : filteredDeliveries.length === 0 ? (
                     <GlassCard style={styles.emptyStateCard}>
                       <Scale
                         size={28}
