@@ -1547,6 +1547,10 @@ export default function EnterpriseSaaSWebScreen() {
                       rowKey={(d) => d.id}
                       colors={colors}
                       emptyMessage="Hakuna Tiketi Zilizopatikana"
+                      searchText={(d) =>
+                        `${d.farmerName} ${d.memberNumber} ${d.variety} ${d.grade} ${d.receiptChecksum}`
+                      }
+                      searchPlaceholder="Filter deliveries…"
                     />
                   ) : filteredDeliveries.length === 0 ? (
                     <GlassCard style={styles.emptyStateCard}>
@@ -1655,6 +1659,10 @@ export default function EnterpriseSaaSWebScreen() {
                       rowKey={(lot) => lot.id}
                       colors={colors}
                       emptyMessage={t('noSourcedLotsRegisteredFor')}
+                      searchText={(lot) =>
+                        `${lot.lotNumber} ${lot.grade} ${lot.wetMillName} ${lot.coopName} ${lot.eudrLocation}`
+                      }
+                      searchPlaceholder="Filter lots…"
                     />
                   ) : orgLots.length === 0 ? (
                     <GlassCard style={styles.lotCard}>
@@ -1864,6 +1872,10 @@ export default function EnterpriseSaaSWebScreen() {
                       rowKey={(batch) => batch.id}
                       colors={colors}
                       emptyMessage="No payout batches yet"
+                      searchText={(batch) =>
+                        `${batch.batchCode} ${batch.status} ${batch.idempotencyHash}`
+                      }
+                      searchPlaceholder="Filter batches…"
                     />
                   ) : null}
                   {!isDesktop &&
@@ -1960,6 +1972,10 @@ export default function EnterpriseSaaSWebScreen() {
                       rowKey={(m) => m.memberNumber}
                       colors={colors}
                       emptyMessage={t('noGrowersRegisteredForThis')}
+                      searchText={(m) =>
+                        `${m.name} ${m.memberNumber} ${m.phone} ${m.primaryVariety}`
+                      }
+                      searchPlaceholder="Filter growers…"
                     />
                   ) : orgMembers.length === 0 ? (
                     <GlassCard style={styles.growerCard}>

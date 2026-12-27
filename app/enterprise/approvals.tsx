@@ -537,6 +537,8 @@ export default function ApprovalsScreen() {
                     rowKey={(a) => a.id}
                     colors={colors}
                     emptyMessage="No pending approvals."
+                    searchText={(a) => `${a.title} ${a.summary} ${a.kind} ${a.requiredRole}`}
+                    searchPlaceholder="Filter approvals…"
                   />
                 ) : (
                   pending.map(renderItem)
@@ -555,6 +557,8 @@ export default function ApprovalsScreen() {
                     rowKey={(a) => a.id}
                     colors={colors}
                     emptyMessage="No decided approvals."
+                    searchText={(a) => `${a.title} ${a.summary} ${a.kind} ${a.requiredRole}`}
+                    searchPlaceholder="Filter approvals…"
                   />
                 ) : (
                   decided.map(renderItem)

@@ -884,6 +884,8 @@ export default function EnterpriseReconciliationScreen() {
                     rowKey={(d) => d.id}
                     colors={colors}
                     emptyMessage="No intake tickets match this filter."
+                    searchText={(d) => `${d.farmerName} ${d.memberNumber} ${d.variety} ${d.grade}`}
+                    searchPlaceholder="Filter tickets…"
                   />
                 ) : (
                   filteredDeliveries.map((item) => (

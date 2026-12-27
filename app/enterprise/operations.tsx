@@ -675,6 +675,10 @@ export default function EnterpriseOperationsScreen() {
                     rowKey={(po) => po.id}
                     colors={colors}
                     emptyMessage="No purchase orders yet."
+                    searchText={(po) =>
+                      `${po.po_number} ${po.supplier_name} ${po.status} ${po.notes ?? ''}`
+                    }
+                    searchPlaceholder="Filter orders…"
                   />
                 ) : (
                   (bundle?.purchaseOrders ?? []).map((po: PurchaseOrder) => (
@@ -796,6 +800,10 @@ export default function EnterpriseOperationsScreen() {
                     rowKey={(b) => b.id}
                     colors={colors}
                     emptyMessage="No production batches yet."
+                    searchText={(b) =>
+                      `${b.batch_code} ${b.product_name} ${b.status} ${b.operator_name ?? ''}`
+                    }
+                    searchPlaceholder="Filter batches…"
                   />
                 ) : (
                   (bundle?.batches ?? []).map((b: ProductionBatch) => (
@@ -918,6 +926,8 @@ export default function EnterpriseOperationsScreen() {
                     rowKey={(l) => l.id}
                     colors={colors}
                     emptyMessage="No labor shifts logged."
+                    searchText={(l) => `${l.worker_name} ${l.task} ${l.role ?? ''} ${l.crew ?? ''}`}
+                    searchPlaceholder="Filter shifts…"
                   />
                 ) : (
                   (bundle?.labor ?? []).slice(0, 50).map((l) => (
