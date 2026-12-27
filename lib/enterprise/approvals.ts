@@ -14,6 +14,8 @@
  */
 
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../supabase';
 import { resolveOrgUuid } from './deliverySync';
 import { useKilimoStore } from '../../store/useKilimoStore';
@@ -62,10 +64,23 @@ interface ApprovalsState {
   hydrated: boolean;
 }
 
-export const useApprovalsStore = create<ApprovalsState>(() => ({
-  approvals: [],
-  hydrated: false,
-}));
+export const useApprovalsStore = create<ApprovalsState>()(
+  persist(
+    () => ({
+      approvals: [],
+      hydrated: false,
+    }),
+    {
+      name: 'rillfield-approvals',
+      storage: createJSONStorage(() => AsyncStorage),
+      // Pending requests and decisions are offline-resilient UI truth —
+      // without persistence a reload wipes the queue in demo/offline
+      // sessions. `hydrated` stays session-scoped so screens still gate
+      // on a fresh server pull.
+      partialize: (state) => ({ approvals: state.approvals }),
+    }
+  )
+);
 
 function enqueueApprovalRetry(approvalId: string): void {
   const kilimo = useKilimoStore.getState();

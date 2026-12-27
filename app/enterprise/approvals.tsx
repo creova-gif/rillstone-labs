@@ -73,6 +73,7 @@ export default function ApprovalsScreen() {
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860;
   const activeRole = useEnterpriseStore((s) => s.activeRole);
+  const activeOrgId = useEnterpriseStore((s) => s.activeOrgId);
   const approvals = useApprovalsStore((s) => s.approvals);
   const hydrated = useApprovalsStore((s) => s.hydrated);
 
@@ -112,8 +113,13 @@ export default function ApprovalsScreen() {
 
   const { pending, decided } = useMemo(() => {
     // Mirror the approvals RLS read/decide predicate: staff only see
-    // requests their role can actually resolve.
-    const visible = approvals.filter((a) => canAccessApproval(activeRole, a.requiredRole));
+    // requests their role can actually resolve, scoped to the active org
+    // (persisted local rows can outlive an org switch).
+    const visible = approvals.filter(
+      (a) =>
+        (!a.organizationId || a.organizationId === activeOrgId) &&
+        canAccessApproval(activeRole, a.requiredRole)
+    );
     const sorted = [...visible].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
@@ -121,7 +127,7 @@ export default function ApprovalsScreen() {
       pending: sorted.filter((a) => a.status === 'pending'),
       decided: sorted.filter((a) => a.status !== 'pending'),
     };
-  }, [approvals, activeRole]);
+  }, [approvals, activeRole, activeOrgId]);
 
   const [bulkBusy, setBulkBusy] = useState(false);
 
