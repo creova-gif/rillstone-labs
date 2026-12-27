@@ -123,6 +123,8 @@ export default function ApprovalsScreen() {
     };
   }, [approvals, activeRole]);
 
+  const [bulkBusy, setBulkBusy] = useState(false);
+
   const handleDecide = useCallback(async (a: Approval, decision: 'approved' | 'declined') => {
     await Haptics.notificationAsync(
       decision === 'approved'
@@ -131,6 +133,19 @@ export default function ApprovalsScreen() {
     );
     await decideApproval(a.id, decision).catch(() => {});
   }, []);
+
+  // Bulk approve is safe to expose: `pending` is already filtered by
+  // canAccessApproval(), which mirrors the RLS decide predicate — every
+  // visible row is one this role could approve individually.
+  const handleApproveAll = useCallback(async () => {
+    if (bulkBusy || pending.length === 0) return;
+    setBulkBusy(true);
+    for (const a of pending) {
+      await decideApproval(a.id, 'approved').catch(() => {});
+    }
+    setBulkBusy(false);
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, [bulkBusy, pending]);
 
   const approvalColumns = useMemo<DataTableColumn<Approval>[]>(
     () => [
@@ -529,7 +544,24 @@ export default function ApprovalsScreen() {
           <>
             {pending.length > 0 && (
               <>
-                <Text style={[styles.sectionLabel, { color: colors.textMute }]}>NEEDS YOU</Text>
+                <View style={styles.sectionLabelRow}>
+                  <Text style={[styles.sectionLabel, { color: colors.textMute }]}>NEEDS YOU</Text>
+                  {pending.length > 1 && (
+                    <TouchableOpacity
+                      onPress={() => void handleApproveAll()}
+                      disabled={bulkBusy}
+                      style={[
+                        styles.approveAllBtn,
+                        { backgroundColor: colors.primary, opacity: bulkBusy ? 0.5 : 1 },
+                      ]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.approveAllBtnText}>
+                        {bulkBusy ? 'Approving…' : `Approve all (${pending.length})`}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
                 {isDesktop ? (
                   <EnterpriseDataTable
                     columns={approvalColumns}
@@ -599,6 +631,23 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.8,
     marginBottom: 8,
+  },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  approveAllBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  approveAllBtnText: {
+    color: COLORS.white,
+    fontSize: 12,
+    fontWeight: '700',
   },
   card: {
     marginBottom: 10,
