@@ -65,6 +65,7 @@ const input = (colors: any) => ({
   paddingHorizontal: 12,
   paddingVertical: Platform.OS === 'web' ? 8 : 10,
   fontSize: 14,
+  minWidth: 0,
 });
 
 const TABS: {
@@ -967,6 +968,8 @@ function makeStyles(colors: any) {
     subtitle: { fontSize: 12, marginTop: 1 },
     tabBar: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      rowGap: 6,
       gap: 8,
       padding: 12,
       borderBottomWidth: 1,

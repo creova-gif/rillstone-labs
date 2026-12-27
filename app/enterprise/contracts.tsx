@@ -444,7 +444,7 @@ export default function EnterpriseContractsScreen() {
             >
               <ChevronLeft size={20} color={colors.text} />
             </TouchableOpacity>
-            <View>
+            <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={[styles.pageTitle, { color: colors.text }]}>
                 Forward Offtake Escrow Pipeline
               </Text>
@@ -1377,6 +1377,8 @@ const styles = StyleSheet.create({
   },
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -1387,6 +1389,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+    minWidth: 0,
   },
   backBtn: {
     width: 36,
@@ -1406,8 +1410,12 @@ const styles = StyleSheet.create({
   },
   topBarRight: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    rowGap: 6,
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
   },
   createBtn: {
     flexDirection: 'row',

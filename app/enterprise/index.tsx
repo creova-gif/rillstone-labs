@@ -3178,6 +3178,8 @@ const styles = StyleSheet.create({
   },
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 18,
@@ -3221,8 +3223,12 @@ const styles = StyleSheet.create({
   },
   topBarRight: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    rowGap: 6,
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
   },
   roleBadge: {
     flexDirection: 'row',

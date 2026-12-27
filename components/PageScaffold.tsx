@@ -159,8 +159,9 @@ export default function PageScaffold({
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
-      {/* Subtle ambient orbs */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {/* Subtle ambient orbs — clipped so animated drift can't widen the
+          document on web (absoluteFill alone doesn't clip on RNW). */}
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
         <NeuralOrb color={colors.primary} size={360} x={-80} y={-60} delay={0} />
         <NeuralOrb color={colors.primary} size={240} x={SW - 140} y={SH * 0.45} delay={3000} />
         <LinearGradient
