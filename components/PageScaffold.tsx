@@ -24,7 +24,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useTheme, COLORS, withAlpha } from '../constants/Theme';
+import { useTheme, COLORS, withAlpha, EnterpriseThemeContext } from '../constants/Theme';
 import { webBlur } from '../lib/webStyles';
 import Animated, {
   useSharedValue,
@@ -92,6 +92,7 @@ export default function PageScaffold({
   children,
 }: PageScaffoldProps) {
   const { colors, isDark } = useTheme();
+  const isEnterprise = React.useContext(EnterpriseThemeContext);
   const router = useRouter();
 
   const body = (
@@ -142,7 +143,9 @@ export default function PageScaffold({
       </View>
 
       <View style={styles.titleBlock}>
-        <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.title, { color: colors.text }, isEnterprise && styles.erpTitle]}>
+          {title}
+        </Text>
         {subtitle ? (
           <View style={styles.subtitleRow}>
             <View style={[styles.subtitleDot, { backgroundColor: colors.primary }]} />
@@ -276,10 +279,19 @@ export function EmptyState({
   onCta?: () => void;
 }) {
   const { colors } = useTheme();
+  const isEnterprise = React.useContext(EnterpriseThemeContext);
   return (
     <GlassCard style={{ padding: 32, alignItems: 'center', marginHorizontal: 24, marginTop: 16 }}>
       <View style={{ marginBottom: 12, opacity: 0.6 }}>{icon}</View>
-      <Text style={[scStyles.emptyTitle, { color: colors.text }]}>{title}</Text>
+      <Text
+        style={[
+          scStyles.emptyTitle,
+          { color: colors.text },
+          isEnterprise && scStyles.erpEmptyTitle,
+        ]}
+      >
+        {title}
+      </Text>
       <Text style={[scStyles.emptyBody, { color: colors.textMute }]}>{body}</Text>
       {cta ? (
         <TouchableOpacity
@@ -333,6 +345,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
     lineHeight: 40,
   },
+  // ERP variant: operational sans headline instead of the consumer app's
+  // editorial serif — set when EnterpriseThemeContext is provided.
+  erpTitle: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: -0.3,
+    lineHeight: 28,
+  },
   subtitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
   subtitleDot: { width: 5, height: 5, borderRadius: 3 },
   subtitle: { fontSize: 13, fontFamily: 'Inter_500Medium' },
@@ -362,6 +382,10 @@ const scStyles = StyleSheet.create({
     fontFamily: 'InstrumentSerif_400Regular',
     marginBottom: 6,
     textAlign: 'center',
+  },
+  erpEmptyTitle: {
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
   },
   emptyBody: {
     fontSize: 13,

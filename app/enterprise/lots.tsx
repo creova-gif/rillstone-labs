@@ -1826,7 +1826,8 @@ const styles = StyleSheet.create({
   kpiValue: {
     fontSize: 26,
     fontWeight: '800',
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
     marginBottom: 2,
   },
   kpiSub: {

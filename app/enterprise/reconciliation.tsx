@@ -1359,7 +1359,8 @@ const styles = StyleSheet.create({
   kpiVal: {
     fontSize: 22,
     fontWeight: '700',
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   kpiSubRow: {
     flexDirection: 'row',
@@ -1386,7 +1387,8 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: COLORS.brandPrimary,
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   verifiedEscrowBadge: {
     flexDirection: 'row',
@@ -1486,7 +1488,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.brandPrimary,
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   payoutTriggerBtn: {
     flexDirection: 'row',
