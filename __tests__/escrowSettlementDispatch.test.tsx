@@ -85,6 +85,9 @@ describe('Non-Custodial Escrow Bank Settlement Dispatcher', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useEnterpriseStore.getState().resetToDefaults();
+    // Settlement dispatch is treasurer/admin-only; the store default role
+    // ('clerk') would hide the gated action buttons on the contracts screen.
+    useEnterpriseStore.setState({ activeRole: 'treasurer' });
     useKilimoStore.setState({ language: 'sw' });
     jest
       .spyOn(Share, 'share')
