@@ -7,6 +7,8 @@
 
 import {
   canAccessEnterpriseRoute,
+  canAccessApproval,
+  canPerformEnterpriseAction,
   rolesForRoute,
   ENTERPRISE_HOME,
   ENTERPRISE_ROUTE_ROLES,
@@ -61,5 +63,77 @@ describe('enterprisePermissions', () => {
     expect(roles).not.toContain('clerk');
     expect(roles).not.toContain('exporter_staff');
     expect(canAccessEnterpriseRoute('admin', '/enterprise/unknown-future-route', false)).toBe(true);
+  });
+});
+
+describe('canAccessApproval', () => {
+  test('clerk-level approvals are visible to every staff role', () => {
+    for (const role of ALL) {
+      expect(canAccessApproval(role, 'clerk')).toBe(true);
+    }
+  });
+
+  test('treasurer-level approvals require treasurer or admin', () => {
+    expect(canAccessApproval('treasurer', 'treasurer')).toBe(true);
+    expect(canAccessApproval('admin', 'treasurer')).toBe(true);
+    expect(canAccessApproval('board_member', 'treasurer')).toBe(false);
+    expect(canAccessApproval('exporter_staff', 'treasurer')).toBe(false);
+    expect(canAccessApproval('clerk', 'treasurer')).toBe(false);
+  });
+
+  test('admin-level approvals require admin', () => {
+    expect(canAccessApproval('admin', 'admin')).toBe(true);
+    for (const role of ALL.filter((r) => r !== 'admin')) {
+      expect(canAccessApproval(role, 'admin')).toBe(false);
+    }
+  });
+
+  test('unknown required_role fails closed', () => {
+    expect(canAccessApproval('admin', 'superuser')).toBe(false);
+  });
+});
+
+describe('canPerformEnterpriseAction', () => {
+  test('board_member is read-only across every action', () => {
+    const actions = [
+      'fund_escrow',
+      'verify_contract_delivery',
+      'dispatch_settlement',
+      'raise_dispute',
+      'request_payout_batch',
+      'create_contract',
+    ] as const;
+    for (const action of actions) {
+      expect(canPerformEnterpriseAction('board_member', action)).toBe(false);
+    }
+  });
+
+  test('clerk cannot perform any contracting or payout action', () => {
+    const actions = [
+      'fund_escrow',
+      'verify_contract_delivery',
+      'dispatch_settlement',
+      'raise_dispute',
+      'request_payout_batch',
+      'create_contract',
+    ] as const;
+    for (const action of actions) {
+      expect(canPerformEnterpriseAction('clerk', action)).toBe(false);
+    }
+  });
+
+  test('settlement dispatch and payout requests are treasury/admin only', () => {
+    for (const action of ['dispatch_settlement', 'request_payout_batch'] as const) {
+      expect(canPerformEnterpriseAction('treasurer', action)).toBe(true);
+      expect(canPerformEnterpriseAction('admin', action)).toBe(true);
+      expect(canPerformEnterpriseAction('exporter_staff', action)).toBe(false);
+    }
+  });
+
+  test('exporter_staff can fund and verify contracts but not settle', () => {
+    expect(canPerformEnterpriseAction('exporter_staff', 'fund_escrow')).toBe(true);
+    expect(canPerformEnterpriseAction('exporter_staff', 'verify_contract_delivery')).toBe(true);
+    expect(canPerformEnterpriseAction('exporter_staff', 'raise_dispute')).toBe(true);
+    expect(canPerformEnterpriseAction('exporter_staff', 'dispatch_settlement')).toBe(false);
   });
 });

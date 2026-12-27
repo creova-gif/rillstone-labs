@@ -64,6 +64,7 @@ import {
   DataTableColumn,
 } from '../../components/enterprise/EnterpriseDataTable';
 import { requestApproval } from '../../lib/enterprise/approvals';
+import { canPerformEnterpriseAction } from '../../lib/enterprise/permissions';
 import { refreshPendingPayoutBatches } from '../../lib/payments/payoutDispatch';
 import { listPayoutRecords } from '../../lib/payments/payoutClient';
 import { resolveOrgUuid } from '../../lib/enterprise/deliverySync';
@@ -96,6 +97,9 @@ export default function EnterpriseReconciliationScreen() {
   const setActiveRole = useEnterpriseStore((s) => s.setActiveRole);
   const isExporter = activeRole === 'exporter_staff';
   const isTreasurer = !isExporter;
+  // Payout batch requests are a treasury function — board_member and clerk
+  // can view reconciliation but cannot initiate disbursement requests.
+  const canRequestPayout = canPerformEnterpriseAction(activeRole, 'request_payout_batch');
 
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<'all' | CoffeeGrade>('all');
   const [showPayoutModal, setShowPayoutModal] = useState(false);
@@ -770,25 +774,29 @@ export default function EnterpriseReconciliationScreen() {
             </Text>
 
             {/* 1-Click M-Pesa Payout Action */}
-            <TouchableOpacity
-              style={[styles.payoutTriggerBtn, payoutRequested && styles.payoutTriggerBtnSuccess]}
-              onPress={() => setShowPayoutModal(true)}
-              activeOpacity={0.8}
-            >
-              {payoutRequested ? (
-                <>
-                  <CheckCircle2 size={18} color={COLORS.bgDark} />
-                  <Text style={styles.payoutTriggerBtnText}>
-                    {t('payoutRequestRecordedPendingApproval')}
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Zap size={18} color={COLORS.bgDark} />
-                  <Text style={styles.payoutTriggerBtnText}>{t('requestMPesaAdvancePayout')}</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            {canRequestPayout && (
+              <TouchableOpacity
+                style={[styles.payoutTriggerBtn, payoutRequested && styles.payoutTriggerBtnSuccess]}
+                onPress={() => setShowPayoutModal(true)}
+                activeOpacity={0.8}
+              >
+                {payoutRequested ? (
+                  <>
+                    <CheckCircle2 size={18} color={COLORS.bgDark} />
+                    <Text style={styles.payoutTriggerBtnText}>
+                      {t('payoutRequestRecordedPendingApproval')}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Zap size={18} color={COLORS.bgDark} />
+                    <Text style={styles.payoutTriggerBtnText}>
+                      {t('requestMPesaAdvancePayout')}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
           </GlassCard>
 
           {/* Delivery Log Section Header & List (Always visible in Tickets tab or Exporter role) */}

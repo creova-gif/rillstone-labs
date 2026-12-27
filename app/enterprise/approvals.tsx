@@ -48,6 +48,8 @@ import {
   DataTableColumn,
 } from '../../components/enterprise/EnterpriseDataTable';
 import { submitKnowledgeDraft } from '../../lib/knowledge/reviewSync';
+import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { canAccessApproval } from '../../lib/enterprise/permissions';
 
 const KIND_META: Record<ApprovalKind, { icon: any; label: string }> = {
   input_advance: { icon: Banknote, label: 'Input advance' },
@@ -70,6 +72,7 @@ export default function ApprovalsScreen() {
   const { colors, isDark: _isDark } = useTheme();
   const { width } = useWindowDimensions();
   const isDesktop = width >= 860;
+  const activeRole = useEnterpriseStore((s) => s.activeRole);
   const approvals = useApprovalsStore((s) => s.approvals);
   const hydrated = useApprovalsStore((s) => s.hydrated);
 
@@ -108,14 +111,17 @@ export default function ApprovalsScreen() {
   };
 
   const { pending, decided } = useMemo(() => {
-    const sorted = [...approvals].sort(
+    // Mirror the approvals RLS read/decide predicate: staff only see
+    // requests their role can actually resolve.
+    const visible = approvals.filter((a) => canAccessApproval(activeRole, a.requiredRole));
+    const sorted = [...visible].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
     return {
       pending: sorted.filter((a) => a.status === 'pending'),
       decided: sorted.filter((a) => a.status !== 'pending'),
     };
-  }, [approvals]);
+  }, [approvals, activeRole]);
 
   const handleDecide = useCallback(async (a: Approval, decision: 'approved' | 'declined') => {
     await Haptics.notificationAsync(

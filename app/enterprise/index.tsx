@@ -80,6 +80,7 @@ import {
 import PageScaffold, { GlassCard } from '../../components/PageScaffold';
 import { InputSupplierOrchestrator } from '../../lib/supply/inputSupplierOrchestrator';
 import { useApprovalsStore, requestApproval } from '../../lib/enterprise/approvals';
+import { canPerformEnterpriseAction } from '../../lib/enterprise/permissions';
 import { refreshPendingPayoutBatches } from '../../lib/payments/payoutDispatch';
 import { pushCoopMember } from '../../lib/enterprise/memberSync';
 import SyncBadge from '../../components/enterprise/SyncBadge';
@@ -174,6 +175,7 @@ export default function EnterpriseSaaSWebScreen() {
   const setActiveOrg = useEnterpriseStore((s) => s.setActiveOrg);
   const activeRole = useEnterpriseStore((s) => s.activeRole);
   const _setActiveRole = useEnterpriseStore((s) => s.setActiveRole);
+  const canRequestPayout = canPerformEnterpriseAction(activeRole, 'request_payout_batch');
   const members = useEnterpriseStore((s) => s.members);
   const recordMemberConsent = useEnterpriseStore((s) => s.recordMemberConsent);
   const deliveries = useEnterpriseStore((s) => s.deliveries);
@@ -1314,15 +1316,17 @@ export default function EnterpriseSaaSWebScreen() {
                     <Text style={[styles.kpiValueBig, { color: COLORS.amber[500] }]}>
                       {formatMoney(coopSummary.totalAdvanceLiabilityKes, market, { form: 'code' })}
                     </Text>
-                    <TouchableOpacity
-                      style={styles.payoutMiniBtn}
-                      onPress={() => setShowPayoutModal(true)}
-                    >
-                      <Zap size={11} color={COLORS.cardLight} />
-                      <Text style={[styles.payoutMiniBtnText, { color: COLORS.cardLight }]}>
-                        Disburse via M-Pesa
-                      </Text>
-                    </TouchableOpacity>
+                    {canRequestPayout && (
+                      <TouchableOpacity
+                        style={styles.payoutMiniBtn}
+                        onPress={() => setShowPayoutModal(true)}
+                      >
+                        <Zap size={11} color={COLORS.cardLight} />
+                        <Text style={[styles.payoutMiniBtnText, { color: COLORS.cardLight }]}>
+                          Disburse via M-Pesa
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </GlassCard>
 
                   {/* KPI 4: EUDR Compliance Rate */}
@@ -1829,15 +1833,17 @@ export default function EnterpriseSaaSWebScreen() {
                     to smallholders' registered M-Pesa accounts.
                   </Text>
 
-                  <TouchableOpacity
-                    style={styles.payoutActionBtn}
-                    onPress={() => setShowPayoutModal(true)}
-                  >
-                    <Zap size={18} color={COLORS.bgDark} />
-                    <Text style={styles.payoutActionBtnText}>
-                      Disburse Batch Payout via M-Pesa (1-Click)
-                    </Text>
-                  </TouchableOpacity>
+                  {canRequestPayout && (
+                    <TouchableOpacity
+                      style={styles.payoutActionBtn}
+                      onPress={() => setShowPayoutModal(true)}
+                    >
+                      <Zap size={18} color={COLORS.bgDark} />
+                      <Text style={styles.payoutActionBtnText}>
+                        Disburse Batch Payout via M-Pesa (1-Click)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </GlassCard>
 
                 {/* Payout Batch History */}
