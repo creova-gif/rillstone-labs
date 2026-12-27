@@ -34,6 +34,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { COLORS, withAlpha } from '../../constants/colors';
+import { EnterpriseThemeContext } from '../../constants/Theme';
 import { useEnterpriseLayout } from '../../lib/enterprise/useEnterpriseLayout';
 import { canAccessEnterpriseRoute } from '../../lib/enterprise/permissions';
 import { useKilimoStore } from '../../store/useKilimoStore';
@@ -384,14 +385,17 @@ export function EnterpriseShell({ children }: { children: React.ReactNode }) {
             <Text style={styles.exitText}>Back to app</Text>
           </TouchableOpacity>
         </View>
-        {content}
+        {/* ERP theme boundary: every screen inside resolves the operations
+            palette (cool slate ground, white cards) instead of the consumer
+            app's warm bone/ivory — see EnterpriseThemeContext in Theme.ts. */}
+        <EnterpriseThemeContext.Provider value={true}>{content}</EnterpriseThemeContext.Provider>
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, flexDirection: 'row', backgroundColor: COLORS.bone },
+  root: { flex: 1, flexDirection: 'row', backgroundColor: COLORS.slate[50] },
   sidebar: {
     backgroundColor: COLORS.green[900],
     borderRightWidth: StyleSheet.hairlineWidth,
@@ -501,7 +505,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   exitText: { fontSize: 12, fontWeight: '600', color: COLORS.flint },
-  content: { flex: 1, backgroundColor: COLORS.bone },
+  content: { flex: 1, backgroundColor: COLORS.slate[50] },
   contentInner: { flex: 1, width: '100%', alignSelf: 'center' },
   modalBackdrop: {
     flex: 1,
