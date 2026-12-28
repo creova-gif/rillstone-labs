@@ -67,7 +67,7 @@
     "expo-sqlite": "~16.0.10",
     "expo-status-bar": "~3.0.8",
     "expo-system-ui": "~6.0.7",
-    "hono": ">=4.13.26",
+    "hono": ">=5.0.5",
     "i18next": "^27.2.16",
     "lucide-react-native": "^1.94.0",
     "react": "19.1.0",
