@@ -77,7 +77,7 @@
     "react-native-chart-kit": "^7.0.4",
     "react-native-gesture-handler": "~2.28.0",
     "react-native-maps": "1.29.11",
-    "react-native-qrcode-svg": "^6.3.59",
+    "react-native-qrcode-svg": "^6.3.60",
     "react-native-reanimated": "~4.1.2",
     "react-native-safe-area-context": "~5.6.0",
     "react-native-screens": "~4.16.0",
