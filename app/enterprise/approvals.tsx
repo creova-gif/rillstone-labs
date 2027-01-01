@@ -10,8 +10,15 @@
  * Two-tap decisions, member/org context inline, sync status visible.
  */
 
-import React, { useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  useWindowDimensions,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import {
   ChevronLeft,
@@ -36,7 +43,13 @@ import {
   type ApprovalKind,
 } from '../../lib/enterprise/approvals';
 import SyncBadge from '../../components/enterprise/SyncBadge';
+import {
+  EnterpriseDataTable,
+  DataTableColumn,
+} from '../../components/enterprise/EnterpriseDataTable';
 import { submitKnowledgeDraft } from '../../lib/knowledge/reviewSync';
+import { useEnterpriseStore } from '../../store/useEnterpriseStore';
+import { canAccessApproval } from '../../lib/enterprise/permissions';
 
 const KIND_META: Record<ApprovalKind, { icon: any; label: string }> = {
   input_advance: { icon: Banknote, label: 'Input advance' },
@@ -57,6 +70,10 @@ const ROLE_LABEL: Record<string, string> = {
 export default function ApprovalsScreen() {
   const router = useRouter();
   const { colors, isDark: _isDark } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 860;
+  const activeRole = useEnterpriseStore((s) => s.activeRole);
+  const activeOrgId = useEnterpriseStore((s) => s.activeOrgId);
   const approvals = useApprovalsStore((s) => s.approvals);
   const hydrated = useApprovalsStore((s) => s.hydrated);
 
@@ -95,23 +112,220 @@ export default function ApprovalsScreen() {
   };
 
   const { pending, decided } = useMemo(() => {
-    const sorted = [...approvals].sort(
+    // Mirror the approvals RLS read/decide predicate: staff only see
+    // requests their role can actually resolve, scoped to the active org
+    // (persisted local rows can outlive an org switch).
+    const visible = approvals.filter(
+      (a) =>
+        (!a.organizationId || a.organizationId === activeOrgId) &&
+        canAccessApproval(activeRole, a.requiredRole)
+    );
+    const sorted = [...visible].sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
     return {
       pending: sorted.filter((a) => a.status === 'pending'),
       decided: sorted.filter((a) => a.status !== 'pending'),
     };
-  }, [approvals]);
+  }, [approvals, activeRole, activeOrgId]);
 
-  const handleDecide = async (a: Approval, decision: 'approved' | 'declined') => {
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  const handleDecide = useCallback(async (a: Approval, decision: 'approved' | 'declined') => {
     await Haptics.notificationAsync(
       decision === 'approved'
         ? Haptics.NotificationFeedbackType.Success
         : Haptics.NotificationFeedbackType.Warning
     );
     await decideApproval(a.id, decision).catch(() => {});
-  };
+  }, []);
+
+  // Bulk approve is safe to expose: `pending` is already filtered by
+  // canAccessApproval(), which mirrors the RLS decide predicate — every
+  // visible row is one this role could approve individually.
+  const handleApproveAll = useCallback(async () => {
+    if (bulkBusy || pending.length === 0) return;
+    setBulkBusy(true);
+    for (const a of pending) {
+      await decideApproval(a.id, 'approved').catch(() => {});
+    }
+    setBulkBusy(false);
+    await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  }, [bulkBusy, pending]);
+
+  const approvalColumns = useMemo<DataTableColumn<Approval>[]>(
+    () => [
+      {
+        key: 'kind',
+        header: 'Type',
+        width: 150,
+        render: (a) => {
+          const meta = KIND_META[a.kind] ?? KIND_META.other;
+          const Icon = meta.icon;
+          return (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View
+                style={{
+                  width: 26,
+                  height: 26,
+                  borderRadius: 8,
+                  backgroundColor: colors.primaryLight,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Icon size={14} color={colors.primary} />
+              </View>
+              <Text
+                style={{ fontSize: 11, fontWeight: '700', color: colors.text }}
+                numberOfLines={1}
+              >
+                {meta.label}
+              </Text>
+            </View>
+          );
+        },
+      },
+      {
+        key: 'item',
+        header: 'Request',
+        render: (a) => (
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={2}>
+              {a.title}
+            </Text>
+            {a.summary ? (
+              <Text
+                style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }}
+                numberOfLines={1}
+              >
+                {a.summary}
+              </Text>
+            ) : null}
+          </View>
+        ),
+      },
+      {
+        key: 'role',
+        header: 'Requires',
+        width: 100,
+        render: (a) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }}>
+            {ROLE_LABEL[a.requiredRole] ?? a.requiredRole}
+          </Text>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        width: 100,
+        render: (a) => {
+          const isPending = a.status === 'pending';
+          const fg = isPending
+            ? (colors.warning ?? COLORS.warningText)
+            : a.status === 'approved'
+              ? COLORS.brandPrimaryDim
+              : COLORS.red[800];
+          const bg = isPending
+            ? withAlpha(COLORS.accentGold, 0.15)
+            : a.status === 'approved'
+              ? withAlpha(COLORS.success, 0.15)
+              : withAlpha(COLORS.red[500], 0.15);
+          return (
+            <View
+              style={{
+                alignSelf: 'flex-start',
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: bg,
+              }}
+            >
+              <Text style={{ fontSize: 10, fontWeight: '800', color: fg }}>
+                {a.status.toUpperCase()}
+              </Text>
+            </View>
+          );
+        },
+      },
+      {
+        key: 'date',
+        header: 'Logged',
+        width: 95,
+        align: 'right',
+        render: (a) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }}>
+            {new Date(a.createdAt).toLocaleDateString()}
+          </Text>
+        ),
+      },
+      {
+        key: 'actions',
+        header: 'Decision',
+        width: 170,
+        align: 'right',
+        render: (a) => {
+          if (a.status !== 'pending') {
+            return (
+              <Text style={{ fontSize: 10, color: colors.textMute }} numberOfLines={1}>
+                {a.decisionNote ? `Note: ${a.decisionNote}` : (a.decidedBy ?? '—')}
+              </Text>
+            );
+          }
+          return (
+            <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  backgroundColor: colors.primary,
+                }}
+                onPress={() => handleDecide(a, 'approved')}
+                accessibilityRole="button"
+                accessibilityLabel={`Approve ${a.title}`}
+              >
+                <Check size={13} color={COLORS.cardLight} />
+                <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.cardLight }}>
+                  Approve
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingVertical: 6,
+                  paddingHorizontal: 10,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: colors.error ?? COLORS.red[500],
+                }}
+                onPress={() => handleDecide(a, 'declined')}
+                accessibilityRole="button"
+                accessibilityLabel={`Decline ${a.title}`}
+              >
+                <X size={13} color={colors.error ?? COLORS.red[500]} />
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '700',
+                    color: colors.error ?? COLORS.red[500],
+                  }}
+                >
+                  Decline
+                </Text>
+              </TouchableOpacity>
+            </View>
+          );
+        },
+      },
+    ],
+    [colors, handleDecide]
+  );
 
   const renderItem = (a: Approval) => {
     const meta = KIND_META[a.kind] ?? KIND_META.other;
@@ -336,8 +550,37 @@ export default function ApprovalsScreen() {
           <>
             {pending.length > 0 && (
               <>
-                <Text style={[styles.sectionLabel, { color: colors.textMute }]}>NEEDS YOU</Text>
-                {pending.map(renderItem)}
+                <View style={styles.sectionLabelRow}>
+                  <Text style={[styles.sectionLabel, { color: colors.textMute }]}>NEEDS YOU</Text>
+                  {pending.length > 1 && (
+                    <TouchableOpacity
+                      onPress={() => void handleApproveAll()}
+                      disabled={bulkBusy}
+                      style={[
+                        styles.approveAllBtn,
+                        { backgroundColor: colors.primary, opacity: bulkBusy ? 0.5 : 1 },
+                      ]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.approveAllBtnText}>
+                        {bulkBusy ? 'Approving…' : `Approve all (${pending.length})`}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                {isDesktop ? (
+                  <EnterpriseDataTable
+                    columns={approvalColumns}
+                    rows={pending}
+                    rowKey={(a) => a.id}
+                    colors={colors}
+                    emptyMessage="No pending approvals."
+                    searchText={(a) => `${a.title} ${a.summary} ${a.kind} ${a.requiredRole}`}
+                    searchPlaceholder="Filter approvals…"
+                  />
+                ) : (
+                  pending.map(renderItem)
+                )}
               </>
             )}
             {decided.length > 0 && (
@@ -345,7 +588,19 @@ export default function ApprovalsScreen() {
                 <Text style={[styles.sectionLabel, { color: colors.textMute, marginTop: 16 }]}>
                   DECIDED
                 </Text>
-                {decided.map(renderItem)}
+                {isDesktop ? (
+                  <EnterpriseDataTable
+                    columns={approvalColumns}
+                    rows={decided}
+                    rowKey={(a) => a.id}
+                    colors={colors}
+                    emptyMessage="No decided approvals."
+                    searchText={(a) => `${a.title} ${a.summary} ${a.kind} ${a.requiredRole}`}
+                    searchPlaceholder="Filter approvals…"
+                  />
+                ) : (
+                  decided.map(renderItem)
+                )}
               </>
             )}
           </>
@@ -382,6 +637,23 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.8,
     marginBottom: 8,
+  },
+  sectionLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  approveAllBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginBottom: 8,
+  },
+  approveAllBtnText: {
+    color: COLORS.white,
+    fontSize: 12,
+    fontWeight: '700',
   },
   card: {
     marginBottom: 10,

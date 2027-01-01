@@ -16,13 +16,25 @@ const inter = Inter({
   variable: '--font-inter',
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://creova-gif.github.io/rillstone-labs';
+const BASE = process.env.SITE_BASE_PATH ?? '';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(`${SITE_URL}${BASE}`),
   title: {
     default: 'Rillstone Labs — The operating system for agriculture',
     template: '%s — Rillstone Labs',
   },
   description:
     'Rillstone Labs records the harvest, verifies the lot, and settles the payment — offline-first field tools, EUDR-ready traceability, and transparent mobile-money settlements for East African farmers and cooperatives.',
+  openGraph: {
+    siteName: 'Rillstone Labs',
+    type: 'website',
+    locale: 'en_US',
+  },
+  twitter: {
+    card: 'summary',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

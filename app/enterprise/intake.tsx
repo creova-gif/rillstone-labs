@@ -6,7 +6,7 @@
  *   - Numeric gross & tare weight deduction (kg)
  *   - Coffee cherry grade classification (Grade 1 Cherry vs Buni)
  *   - Offline-first durable queue with tamper-evident receipt generation
- *   - Clear KES advance calculation in InstrumentSerif
+ *   - Clear KES advance calculation in tabular Inter figures
  */
 
 import React, { useState, useMemo, useEffect } from 'react';
@@ -1066,7 +1066,8 @@ const styles = StyleSheet.create({
     color: COLORS.brandPrimary,
     fontSize: 32,
     fontWeight: '800',
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
     marginTop: 2,
   },
   gradesRow: {
@@ -1116,7 +1117,8 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: COLORS.brandPrimary,
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   submitIntakeBtn: {
     flexDirection: 'row',
@@ -1206,7 +1208,8 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     color: COLORS.brandPrimary,
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   receiptChecksumWrap: {
     backgroundColor: withAlpha(COLORS.cardLight, 0.04),

@@ -18,6 +18,7 @@ import {
   ScrollView,
   Platform,
   Modal,
+  useWindowDimensions,
   Share,
   Alert,
   TextInput,
@@ -73,6 +74,8 @@ export default function EnterpriseLotsScreen() {
   const { t } = useT('enterprise');
   const _router = useRouter();
   const { colors, isDark } = useTheme();
+  const { width } = useWindowDimensions();
+  const isWideLayout = width >= 1280;
   const language = useKilimoStore((s) => s.language);
 
   const lots = useEnterpriseStore((s) => s.lots);
@@ -713,394 +716,402 @@ Verified via RillField Enterprise Agricultural OS.`;
               </Text>
             </GlassCard>
           ) : null}
-          {filteredLots.map((lot) => {
-            const isReady = lot.status === 'ready_for_export';
-            const isCupped = lot.status === 'cupped';
+          <View style={isWideLayout ? styles.lotGrid : undefined}>
+            {filteredLots.map((lot) => {
+              const isReady = lot.status === 'ready_for_export';
+              const isCupped = lot.status === 'cupped';
 
-            return (
-              <GlassCard key={lot.id} style={styles.lotCard}>
-                {/* Lot Header Row */}
-                <View style={styles.lotHeader}>
-                  <View>
-                    <Text style={[styles.lotNumberText, { color: colors.text }]}>
-                      {lot.lotNumber}
-                    </Text>
-                    <Text style={[styles.lotOriginSub, { color: colors.textMute }]}>
-                      {lot.coopName} · {lot.wetMillName}
-                      {isDemoLot(lot) ? ' · sample' : ''}
-                    </Text>
-                  </View>
+              return (
+                <GlassCard
+                  key={lot.id}
+                  style={[styles.lotCard, isWideLayout && styles.lotCardHalf]}
+                >
+                  {/* Lot Header Row */}
+                  <View style={styles.lotHeader}>
+                    <View>
+                      <Text style={[styles.lotNumberText, { color: colors.text }]}>
+                        {lot.lotNumber}
+                      </Text>
+                      <Text style={[styles.lotOriginSub, { color: colors.textMute }]}>
+                        {lot.coopName} · {lot.wetMillName}
+                        {isDemoLot(lot) ? ' · sample' : ''}
+                      </Text>
+                    </View>
 
-                  <View
-                    style={[
-                      styles.statusPill,
-                      isReady
-                        ? {
-                            backgroundColor: withAlpha(COLORS.brandPrimary, 0.15),
-                            borderColor: withAlpha(COLORS.brandPrimary, 0.4),
-                          }
-                        : isCupped
-                          ? {
-                              backgroundColor: withAlpha(COLORS.info, 0.15),
-                              borderColor: withAlpha(COLORS.info, 0.4),
-                            }
-                          : {
-                              backgroundColor: withAlpha(COLORS.amber[500], 0.15),
-                              borderColor: withAlpha(COLORS.amber[500], 0.4),
-                            },
-                    ]}
-                  >
-                    <Text
+                    <View
                       style={[
-                        styles.statusPillText,
+                        styles.statusPill,
                         isReady
-                          ? { color: COLORS.brandPrimary }
+                          ? {
+                              backgroundColor: withAlpha(COLORS.brandPrimary, 0.15),
+                              borderColor: withAlpha(COLORS.brandPrimary, 0.4),
+                            }
                           : isCupped
-                            ? { color: COLORS.info }
-                            : { color: COLORS.amber[500] },
+                            ? {
+                                backgroundColor: withAlpha(COLORS.info, 0.15),
+                                borderColor: withAlpha(COLORS.info, 0.4),
+                              }
+                            : {
+                                backgroundColor: withAlpha(COLORS.amber[500], 0.15),
+                                borderColor: withAlpha(COLORS.amber[500], 0.4),
+                              },
                       ]}
                     >
-                      {lot.status.replace(/_/g, ' ').toUpperCase()}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Grade, Variety & Cupping Specs */}
-                <View style={styles.lotSpecsRow}>
-                  <View style={styles.gradeBadge}>
-                    <Text style={styles.gradeBadgeText}>Grade {lot.grade}</Text>
-                  </View>
-                  <Text style={[styles.varietyText, { color: colors.text }]}>{lot.variety}</Text>
-                  {lot.cuppingScore ? (
-                    <View style={styles.cuppingPill}>
-                      <Award size={13} color={COLORS.amber[500]} />
-                      <Text style={styles.cuppingPillText}>{lot.cuppingScore} pts</Text>
-                    </View>
-                  ) : null}
-                </View>
-
-                {/* Yield & Conversion Metrics */}
-                <View style={styles.metricsBox}>
-                  <View style={styles.metricColumn}>
-                    <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
-                      {t('exportBags')}
-                    </Text>
-                    <Text style={[styles.metricBoxVal, { color: colors.text }]}>
-                      {lot.bagCount} x 60kg
-                    </Text>
-                  </View>
-                  <View style={styles.metricDivider} />
-                  <View style={styles.metricColumn}>
-                    <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
-                      {t('netWeight')}
-                    </Text>
-                    <Text style={[styles.metricBoxVal, { color: colors.text }]}>
-                      {lot.netParchmentWeightKg.toLocaleString()} kg
-                    </Text>
-                  </View>
-                  <View style={styles.metricDivider} />
-                  <View style={styles.metricColumn}>
-                    <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
-                      {t('cherryEquiv')}
-                    </Text>
-                    <Text style={[styles.metricBoxVal, { color: colors.text }]}>
-                      {lot.cherryEquivalentKg.toLocaleString()} kg
-                    </Text>
-                  </View>
-                  <View style={styles.metricDivider} />
-                  <View style={styles.metricColumn}>
-                    <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
-                      {t('moisture')}
-                    </Text>
-                    <Text style={[styles.metricBoxVal, { color: colors.text }]}>
-                      {lot.moisturePct}%
-                    </Text>
-                  </View>
-                </View>
-
-                {/* EUDR Geolocation Details Box */}
-                <View
-                  style={[
-                    styles.eudrLocationBox,
-                    {
-                      backgroundColor: isDark
-                        ? withAlpha(COLORS.cardLight, 0.03)
-                        : withAlpha(COLORS.black, 0.02),
-                      borderColor: isDark
-                        ? withAlpha(COLORS.cardLight, 0.06)
-                        : withAlpha(COLORS.black, 0.06),
-                    },
-                  ]}
-                >
-                  <View style={styles.eudrRowTop}>
-                    <View style={styles.eudrLabelGroup}>
-                      <MapPin size={14} color={COLORS.brandPrimary} />
-                      <Text style={[styles.eudrPolygonCode, { color: colors.text }]}>
-                        {lot.eudrLocation.polygonId}
-                      </Text>
-                    </View>
-                    <View style={styles.eudrStatusTag}>
-                      <CheckCircle2
-                        size={12}
-                        color={
-                          lot.eudrLocation.verifiedDeforestationFree
-                            ? COLORS.brandPrimary
-                            : COLORS.amber[500]
-                        }
-                      />
-                      <Text style={styles.eudrStatusTagText}>
-                        {lot.eudrLocation.verifiedDeforestationFree
-                          ? isDemoLot(lot)
-                            ? 'EUDR Verified · sample'
-                            : 'EUDR Verified'
-                          : 'Verification Pending'}
+                      <Text
+                        style={[
+                          styles.statusPillText,
+                          isReady
+                            ? { color: COLORS.brandPrimary }
+                            : isCupped
+                              ? { color: COLORS.info }
+                              : { color: COLORS.amber[500] },
+                        ]}
+                      >
+                        {lot.status.replace(/_/g, ' ').toUpperCase()}
                       </Text>
                     </View>
                   </View>
-                  <Text style={[styles.eudrCoordinatesText, { color: colors.textMute }]}>
-                    Centroid: {lot.eudrLocation.centroidLatitude.toFixed(4)}° S,{' '}
-                    {lot.eudrLocation.centroidLongitude.toFixed(4)}° E ·{' '}
-                    {lot.eudrLocation.assessmentAuthority}
-                  </Text>
-                  {(lot.plotsTotal !== undefined || (lot.eudrGaps?.length ?? 0) > 0) && (
-                    <Text
-                      style={[styles.eudrCoordinatesText, { color: colors.textMute, marginTop: 6 }]}
-                    >
-                      {t('evidence')}: {lot.plotsGeolocated ?? 0}/{lot.plotsTotal ?? 0}{' '}
-                      {t('plotsGeolocated')} · {lot.membersConsented ?? 0} {t('membersConsented')}
-                      {lot.childLaborClear === true
-                        ? ` · ${t('childLaborClear')}`
-                        : lot.childLaborClear === false
-                          ? ` · ${t('childLaborGap')}`
-                          : ''}
+
+                  {/* Grade, Variety & Cupping Specs */}
+                  <View style={styles.lotSpecsRow}>
+                    <View style={styles.gradeBadge}>
+                      <Text style={styles.gradeBadgeText}>Grade {lot.grade}</Text>
+                    </View>
+                    <Text style={[styles.varietyText, { color: colors.text }]}>{lot.variety}</Text>
+                    {lot.cuppingScore ? (
+                      <View style={styles.cuppingPill}>
+                        <Award size={13} color={COLORS.amber[500]} />
+                        <Text style={styles.cuppingPillText}>{lot.cuppingScore} pts</Text>
+                      </View>
+                    ) : null}
+                  </View>
+
+                  {/* Yield & Conversion Metrics */}
+                  <View style={styles.metricsBox}>
+                    <View style={styles.metricColumn}>
+                      <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
+                        {t('exportBags')}
+                      </Text>
+                      <Text style={[styles.metricBoxVal, { color: colors.text }]}>
+                        {lot.bagCount} x 60kg
+                      </Text>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metricColumn}>
+                      <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
+                        {t('netWeight')}
+                      </Text>
+                      <Text style={[styles.metricBoxVal, { color: colors.text }]}>
+                        {lot.netParchmentWeightKg.toLocaleString()} kg
+                      </Text>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metricColumn}>
+                      <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
+                        {t('cherryEquiv')}
+                      </Text>
+                      <Text style={[styles.metricBoxVal, { color: colors.text }]}>
+                        {lot.cherryEquivalentKg.toLocaleString()} kg
+                      </Text>
+                    </View>
+                    <View style={styles.metricDivider} />
+                    <View style={styles.metricColumn}>
+                      <Text style={[styles.metricBoxLabel, { color: colors.textMute }]}>
+                        {t('moisture')}
+                      </Text>
+                      <Text style={[styles.metricBoxVal, { color: colors.text }]}>
+                        {lot.moisturePct}%
+                      </Text>
+                    </View>
+                  </View>
+
+                  {/* EUDR Geolocation Details Box */}
+                  <View
+                    style={[
+                      styles.eudrLocationBox,
+                      {
+                        backgroundColor: isDark
+                          ? withAlpha(COLORS.cardLight, 0.03)
+                          : withAlpha(COLORS.black, 0.02),
+                        borderColor: isDark
+                          ? withAlpha(COLORS.cardLight, 0.06)
+                          : withAlpha(COLORS.black, 0.06),
+                      },
+                    ]}
+                  >
+                    <View style={styles.eudrRowTop}>
+                      <View style={styles.eudrLabelGroup}>
+                        <MapPin size={14} color={COLORS.brandPrimary} />
+                        <Text style={[styles.eudrPolygonCode, { color: colors.text }]}>
+                          {lot.eudrLocation.polygonId}
+                        </Text>
+                      </View>
+                      <View style={styles.eudrStatusTag}>
+                        <CheckCircle2
+                          size={12}
+                          color={
+                            lot.eudrLocation.verifiedDeforestationFree
+                              ? COLORS.brandPrimary
+                              : COLORS.amber[500]
+                          }
+                        />
+                        <Text style={styles.eudrStatusTagText}>
+                          {lot.eudrLocation.verifiedDeforestationFree
+                            ? isDemoLot(lot)
+                              ? 'EUDR Verified · sample'
+                              : 'EUDR Verified'
+                            : 'Verification Pending'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.eudrCoordinatesText, { color: colors.textMute }]}>
+                      Centroid: {lot.eudrLocation.centroidLatitude.toFixed(4)}° S,{' '}
+                      {lot.eudrLocation.centroidLongitude.toFixed(4)}° E ·{' '}
+                      {lot.eudrLocation.assessmentAuthority}
                     </Text>
-                  )}
-                  {(lot.eudrGaps?.length ?? 0) > 0 && (
-                    <View style={{ marginTop: 8, gap: 4 }}>
-                      {lot.eudrGaps!.map((gap) => (
-                        <View
-                          key={gap}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'flex-start',
-                            gap: 6,
-                          }}
-                        >
-                          <AlertTriangle
-                            size={11}
-                            color={COLORS.amber[500]}
-                            style={{ marginTop: 2 }}
-                          />
-                          <Text
-                            style={[
-                              styles.eudrCoordinatesText,
-                              { color: COLORS.amber[500], flex: 1 },
-                            ]}
+                    {(lot.plotsTotal !== undefined || (lot.eudrGaps?.length ?? 0) > 0) && (
+                      <Text
+                        style={[
+                          styles.eudrCoordinatesText,
+                          { color: colors.textMute, marginTop: 6 },
+                        ]}
+                      >
+                        {t('evidence')}: {lot.plotsGeolocated ?? 0}/{lot.plotsTotal ?? 0}{' '}
+                        {t('plotsGeolocated')} · {lot.membersConsented ?? 0} {t('membersConsented')}
+                        {lot.childLaborClear === true
+                          ? ` · ${t('childLaborClear')}`
+                          : lot.childLaborClear === false
+                            ? ` · ${t('childLaborGap')}`
+                            : ''}
+                      </Text>
+                    )}
+                    {(lot.eudrGaps?.length ?? 0) > 0 && (
+                      <View style={{ marginTop: 8, gap: 4 }}>
+                        {lot.eudrGaps!.map((gap) => (
+                          <View
+                            key={gap}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'flex-start',
+                              gap: 6,
+                            }}
                           >
-                            {isKnownEudrGap(gap) ? EUDR_GAPS[gap] : gap}
-                          </Text>
-                          {gap === 'CHILD_LABOR_UNVERIFIED' && canAttestChildLabor && (
-                            <TouchableOpacity
-                              onPress={() => handleAttestChildLabor(lot)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Attest child-labor-free for ${lot.lotNumber}`}
-                              style={{
-                                paddingHorizontal: 8,
-                                paddingVertical: 3,
-                                borderRadius: 6,
-                                borderWidth: 1,
-                                borderColor: withAlpha(COLORS.brandPrimary, 0.4),
-                              }}
+                            <AlertTriangle
+                              size={11}
+                              color={COLORS.amber[500]}
+                              style={{ marginTop: 2 }}
+                            />
+                            <Text
+                              style={[
+                                styles.eudrCoordinatesText,
+                                { color: COLORS.amber[500], flex: 1 },
+                              ]}
                             >
-                              <Text
+                              {isKnownEudrGap(gap) ? EUDR_GAPS[gap] : gap}
+                            </Text>
+                            {gap === 'CHILD_LABOR_UNVERIFIED' && canAttestChildLabor && (
+                              <TouchableOpacity
+                                onPress={() => handleAttestChildLabor(lot)}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Attest child-labor-free for ${lot.lotNumber}`}
                                 style={{
-                                  fontSize: 10,
-                                  fontWeight: '700',
-                                  color: COLORS.brandPrimary,
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 3,
+                                  borderRadius: 6,
+                                  borderWidth: 1,
+                                  borderColor: withAlpha(COLORS.brandPrimary, 0.4),
                                 }}
                               >
-                                {t('attest')}
-                              </Text>
-                            </TouchableOpacity>
-                          )}
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: '700',
+                                    color: COLORS.brandPrimary,
+                                  }}
+                                >
+                                  {t('attest')}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
 
-                {/* Actions: Status advance, Radar Audit & Certificate */}
-                <View style={styles.lotActionsCol}>
-                  {NEXT_STATUS[lot.status] ? (
+                  {/* Actions: Status advance, Radar Audit & Certificate */}
+                  <View style={styles.lotActionsCol}>
+                    {NEXT_STATUS[lot.status] ? (
+                      <TouchableOpacity
+                        style={[
+                          styles.viewCertBtn,
+                          {
+                            backgroundColor: isDark
+                              ? withAlpha(COLORS.amber[500], 0.1)
+                              : withAlpha(COLORS.amber[500], 0.08),
+                            borderColor: withAlpha(COLORS.amber[500], 0.35),
+                          },
+                        ]}
+                        onPress={() => handleAdvanceStatus(lot)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${NEXT_STATUS[lot.status]!.en} ${lot.lotNumber}`}
+                        testID={`advance-status-${lot.id}`}
+                      >
+                        <CheckCircle2 size={16} color={COLORS.amber[500]} />
+                        <Text style={[styles.viewCertBtnText, { color: COLORS.amber[500] }]}>
+                          {language === 'sw'
+                            ? NEXT_STATUS[lot.status]!.sw
+                            : NEXT_STATUS[lot.status]!.en}
+                        </Text>
+                      </TouchableOpacity>
+                    ) : null}
+                    <TouchableOpacity
+                      style={[
+                        styles.radarAuditBtn,
+                        {
+                          backgroundColor: COLORS.brandPrimary,
+                        },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedLotForAudit(lot);
+                      }}
+                      accessibilityLabel={t('sentinel2RadarAudit')}
+                      accessibilityRole="button"
+                      testID={`radar-audit-btn-${lot.id}`}
+                    >
+                      <Radio size={16} color={COLORS.bgDark} />
+                      <Text style={styles.radarAuditBtnText}>{t('sentinel2RadarAudit')}</Text>
+                    </TouchableOpacity>
+
                     <TouchableOpacity
                       style={[
                         styles.viewCertBtn,
                         {
                           backgroundColor: isDark
-                            ? withAlpha(COLORS.amber[500], 0.1)
-                            : withAlpha(COLORS.amber[500], 0.08),
-                          borderColor: withAlpha(COLORS.amber[500], 0.35),
+                            ? withAlpha(COLORS.brandPrimary, 0.12)
+                            : withAlpha(COLORS.brandPrimary, 0.1),
+                          borderColor: withAlpha(COLORS.brandPrimary, 0.3),
                         },
                       ]}
-                      onPress={() => handleAdvanceStatus(lot)}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedLotForCert(lot);
+                      }}
+                      accessibilityLabel="Fungua Cheti cha Asili na EUDR"
                       accessibilityRole="button"
-                      accessibilityLabel={`${NEXT_STATUS[lot.status]!.en} ${lot.lotNumber}`}
-                      testID={`advance-status-${lot.id}`}
                     >
-                      <CheckCircle2 size={16} color={COLORS.amber[500]} />
-                      <Text style={[styles.viewCertBtnText, { color: COLORS.amber[500] }]}>
-                        {language === 'sw'
-                          ? NEXT_STATUS[lot.status]!.sw
-                          : NEXT_STATUS[lot.status]!.en}
-                      </Text>
+                      <FileCheck2 size={16} color={COLORS.brandPrimary} />
+                      <Text style={styles.viewCertBtnText}>{t('viewCertificateOfOriginEudr')}</Text>
                     </TouchableOpacity>
-                  ) : null}
-                  <TouchableOpacity
-                    style={[
-                      styles.radarAuditBtn,
-                      {
-                        backgroundColor: COLORS.brandPrimary,
-                      },
-                    ]}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setSelectedLotForAudit(lot);
-                    }}
-                    accessibilityLabel={t('sentinel2RadarAudit')}
-                    accessibilityRole="button"
-                    testID={`radar-audit-btn-${lot.id}`}
-                  >
-                    <Radio size={16} color={COLORS.bgDark} />
-                    <Text style={styles.radarAuditBtnText}>{t('sentinel2RadarAudit')}</Text>
-                  </TouchableOpacity>
 
-                  <TouchableOpacity
-                    style={[
-                      styles.viewCertBtn,
-                      {
-                        backgroundColor: isDark
-                          ? withAlpha(COLORS.brandPrimary, 0.12)
-                          : withAlpha(COLORS.brandPrimary, 0.1),
-                        borderColor: withAlpha(COLORS.brandPrimary, 0.3),
-                      },
-                    ]}
-                    onPress={() => {
-                      Haptics.selectionAsync();
-                      setSelectedLotForCert(lot);
-                    }}
-                    accessibilityLabel="Fungua Cheti cha Asili na EUDR"
-                    accessibilityRole="button"
-                  >
-                    <FileCheck2 size={16} color={COLORS.brandPrimary} />
-                    <Text style={styles.viewCertBtnText}>{t('viewCertificateOfOriginEudr')}</Text>
-                  </TouchableOpacity>
-
-                  {publishedLotsMap[lot.id] ? (
-                    <View
-                      style={[
-                        styles.viewCertBtn,
-                        {
-                          backgroundColor:
-                            publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
-                              ? withAlpha(COLORS.brandPrimary, 0.14)
-                              : withAlpha(COLORS.info, 0.12),
-                          borderColor:
-                            publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
-                              ? withAlpha(COLORS.brandPrimary, 0.4)
-                              : withAlpha(COLORS.info, 0.35),
-                          flexDirection: 'column',
-                          alignItems: 'flex-start',
-                          gap: 6,
-                        },
-                      ]}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                        <ShieldCheck
-                          size={15}
-                          color={
-                            publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
-                              ? COLORS.brandPrimary
-                              : COLORS.info
-                          }
-                        />
-                        <Text
-                          style={{
-                            fontFamily: 'Inter_700Bold',
-                            fontSize: 12,
-                            color:
+                    {publishedLotsMap[lot.id] ? (
+                      <View
+                        style={[
+                          styles.viewCertBtn,
+                          {
+                            backgroundColor:
+                              publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
+                                ? withAlpha(COLORS.brandPrimary, 0.14)
+                                : withAlpha(COLORS.info, 0.12),
+                            borderColor:
+                              publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
+                                ? withAlpha(COLORS.brandPrimary, 0.4)
+                                : withAlpha(COLORS.info, 0.35),
+                            flexDirection: 'column',
+                            alignItems: 'flex-start',
+                            gap: 6,
+                          },
+                        ]}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <ShieldCheck
+                            size={15}
+                            color={
                               publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
                                 ? COLORS.brandPrimary
-                                : COLORS.info,
-                          }}
-                        >
-                          {publishedLotsMap[lot.id].order.orderNumber} ·{' '}
-                          {publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
-                            ? 'SETTLED RELEASED'
-                            : 'ESCROW FUNDED'}
-                        </Text>
-                      </View>
-                      <Text
-                        style={{
-                          fontFamily: 'Inter_500Medium',
-                          fontSize: 11,
-                          color: colors.textMute,
-                        }}
-                      >
-                        USD {publishedLotsMap[lot.id].order.totalAmount.toLocaleString()} · DDS:{' '}
-                        {publishedLotsMap[lot.id].order.eudrTraceabilityDdsRef}
-                      </Text>
-                      {publishedLotsMap[lot.id].order.status !== 'DELIVERED_AND_RELEASED' && (
-                        <TouchableOpacity
-                          style={{
-                            paddingVertical: 6,
-                            paddingHorizontal: 10,
-                            borderRadius: 6,
-                            backgroundColor: withAlpha(COLORS.brandPrimary, 0.18),
-                            borderWidth: 1,
-                            borderColor: COLORS.brandPrimary,
-                            marginTop: 2,
-                          }}
-                          onPress={() => handleReleaseLotEscrow(lot)}
-                          accessibilityRole="button"
-                          accessibilityLabel={`Verify Delivery and Release Escrow ${lot.lotNumber}`}
-                        >
+                                : COLORS.info
+                            }
+                          />
                           <Text
                             style={{
                               fontFamily: 'Inter_700Bold',
-                              fontSize: 11,
-                              color: COLORS.brandPrimary,
+                              fontSize: 12,
+                              color:
+                                publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
+                                  ? COLORS.brandPrimary
+                                  : COLORS.info,
                             }}
                           >
-                            {t('verifyDeliveryReleaseEscrow')}
+                            {publishedLotsMap[lot.id].order.orderNumber} ·{' '}
+                            {publishedLotsMap[lot.id].order.status === 'DELIVERED_AND_RELEASED'
+                              ? 'SETTLED RELEASED'
+                              : 'ESCROW FUNDED'}
                           </Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  ) : (
-                    <TouchableOpacity
-                      style={[
-                        styles.viewCertBtn,
-                        {
-                          backgroundColor: isDark
-                            ? withAlpha(COLORS.info, 0.12)
-                            : withAlpha(COLORS.info, 0.08),
-                          borderColor: withAlpha(COLORS.info, 0.35),
-                        },
-                      ]}
-                      onPress={() => handlePublishAndLockEscrow(lot)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Chapisha Soko la Kimataifa na Funga Escrow"
-                    >
-                      <Sparkles size={16} color={COLORS.info} />
-                      <Text style={[styles.viewCertBtnText, { color: COLORS.info }]}>
-                        {t('publishToMarketplaceLockEscrow')}
-                      </Text>
-                    </TouchableOpacity>
-                  )}
-                </View>
-              </GlassCard>
-            );
-          })}
+                        </View>
+                        <Text
+                          style={{
+                            fontFamily: 'Inter_500Medium',
+                            fontSize: 11,
+                            color: colors.textMute,
+                          }}
+                        >
+                          USD {publishedLotsMap[lot.id].order.totalAmount.toLocaleString()} · DDS:{' '}
+                          {publishedLotsMap[lot.id].order.eudrTraceabilityDdsRef}
+                        </Text>
+                        {publishedLotsMap[lot.id].order.status !== 'DELIVERED_AND_RELEASED' && (
+                          <TouchableOpacity
+                            style={{
+                              paddingVertical: 6,
+                              paddingHorizontal: 10,
+                              borderRadius: 6,
+                              backgroundColor: withAlpha(COLORS.brandPrimary, 0.18),
+                              borderWidth: 1,
+                              borderColor: COLORS.brandPrimary,
+                              marginTop: 2,
+                            }}
+                            onPress={() => handleReleaseLotEscrow(lot)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Verify Delivery and Release Escrow ${lot.lotNumber}`}
+                          >
+                            <Text
+                              style={{
+                                fontFamily: 'Inter_700Bold',
+                                fontSize: 11,
+                                color: COLORS.brandPrimary,
+                              }}
+                            >
+                              {t('verifyDeliveryReleaseEscrow')}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={[
+                          styles.viewCertBtn,
+                          {
+                            backgroundColor: isDark
+                              ? withAlpha(COLORS.info, 0.12)
+                              : withAlpha(COLORS.info, 0.08),
+                            borderColor: withAlpha(COLORS.info, 0.35),
+                          },
+                        ]}
+                        onPress={() => handlePublishAndLockEscrow(lot)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Chapisha Soko la Kimataifa na Funga Escrow"
+                      >
+                        <Sparkles size={16} color={COLORS.info} />
+                        <Text style={[styles.viewCertBtnText, { color: COLORS.info }]}>
+                          {t('publishToMarketplaceLockEscrow')}
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </GlassCard>
+              );
+            })}
+          </View>
         </View>
       </View>
 
@@ -1815,7 +1826,8 @@ const styles = StyleSheet.create({
   kpiValue: {
     fontSize: 26,
     fontWeight: '800',
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
     marginBottom: 2,
   },
   kpiSub: {
@@ -1911,6 +1923,15 @@ const styles = StyleSheet.create({
   },
   formHalf: {
     flex: 1,
+  },
+  lotGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 14,
+  },
+  lotCardHalf: {
+    width: '48%',
+    marginBottom: 0,
   },
   lotCard: {
     borderRadius: 20,

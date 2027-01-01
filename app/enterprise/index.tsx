@@ -74,13 +74,20 @@ import {
   EnterpriseOrg as _EnterpriseOrg,
   SourcedLot,
   CoOpMember,
+  EnterpriseDelivery,
+  PayoutBatchRecord,
 } from '../../store/useEnterpriseStore';
 import PageScaffold, { GlassCard } from '../../components/PageScaffold';
 import { InputSupplierOrchestrator } from '../../lib/supply/inputSupplierOrchestrator';
 import { useApprovalsStore, requestApproval } from '../../lib/enterprise/approvals';
+import { canPerformEnterpriseAction } from '../../lib/enterprise/permissions';
 import { refreshPendingPayoutBatches } from '../../lib/payments/payoutDispatch';
 import { pushCoopMember } from '../../lib/enterprise/memberSync';
 import SyncBadge from '../../components/enterprise/SyncBadge';
+import {
+  EnterpriseDataTable,
+  type DataTableColumn,
+} from '../../components/enterprise/EnterpriseDataTable';
 import { formatMoney } from '../../lib/markets';
 
 const enterpriseSupplierOrchestrator = new InputSupplierOrchestrator();
@@ -168,6 +175,7 @@ export default function EnterpriseSaaSWebScreen() {
   const setActiveOrg = useEnterpriseStore((s) => s.setActiveOrg);
   const activeRole = useEnterpriseStore((s) => s.activeRole);
   const _setActiveRole = useEnterpriseStore((s) => s.setActiveRole);
+  const canRequestPayout = canPerformEnterpriseAction(activeRole, 'request_payout_batch');
   const members = useEnterpriseStore((s) => s.members);
   const recordMemberConsent = useEnterpriseStore((s) => s.recordMemberConsent);
   const deliveries = useEnterpriseStore((s) => s.deliveries);
@@ -358,6 +366,405 @@ export default function EnterpriseSaaSWebScreen() {
       return matchOrg && matchGrade && matchSearch;
     });
   }, [deliveries, activeOrg, activeOrgId, gradeFilter, searchQuery]);
+
+  // Dense operational table for the intake stream on desktop widths;
+  // compact widths keep the card list below.
+  const deliveryTableColumns = useMemo<DataTableColumn<EnterpriseDelivery>[]>(
+    () => [
+      {
+        key: 'farmer',
+        header: 'Farmer',
+        render: (d) => (
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+              {d.farmerName}
+            </Text>
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+              #{d.memberNumber} • {d.variety} • {new Date(d.createdAt).toLocaleTimeString()}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'weights',
+        header: 'Gross / Tare',
+        width: 100,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }}>
+            {d.grossWeightKg.toFixed(1)} / {d.tareWeightKg.toFixed(1)} kg
+          </Text>
+        ),
+      },
+      {
+        key: 'net',
+        header: 'Net',
+        width: 76,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
+            {d.netWeightKg.toFixed(1)} kg
+          </Text>
+        ),
+      },
+      {
+        key: 'grade',
+        header: 'Grade',
+        width: 80,
+        align: 'center',
+        render: (d) => (
+          <Text
+            style={{
+              fontSize: 11,
+              fontWeight: '700',
+              color: d.grade === 'grade_1_cherry' ? colors.primary : colors.error,
+            }}
+          >
+            {d.grade === 'grade_1_cherry' ? 'Grade 1' : 'Buni'}
+          </Text>
+        ),
+      },
+      {
+        key: 'receipt',
+        header: 'Receipt',
+        width: 120,
+        render: (d) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }} numberOfLines={1}>
+            REC #{d.receiptChecksum}
+          </Text>
+        ),
+      },
+      {
+        key: 'advance',
+        header: 'Advance',
+        width: 104,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+            {formatMoney(d.totalAdvanceKes, market, { form: 'code' })}
+          </Text>
+        ),
+      },
+    ],
+    [colors, market]
+  );
+
+  // Dense growers registry table for desktop widths.
+  const growerTableColumns = useMemo<DataTableColumn<CoOpMember>[]>(
+    () => [
+      {
+        key: 'grower',
+        header: 'Grower',
+        render: (m) => (
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+              {m.name}
+            </Text>
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+              #{m.memberNumber}
+              {m.phone ? ` • ${m.phone}` : ''}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'stock',
+        header: 'Trees / Variety',
+        width: 150,
+        render: (m) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }} numberOfLines={1}>
+            Mti {m.treeCount} • {m.primaryVariety}
+          </Text>
+        ),
+      },
+      {
+        key: 'consent',
+        header: 'EUDR Consent',
+        width: 120,
+        render: (m) => (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              alignSelf: 'flex-start',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+              backgroundColor: m.eudrConsentAt
+                ? withAlpha(COLORS.brandPrimary, 0.12)
+                : withAlpha(COLORS.amber[500], 0.12),
+            }}
+          >
+            {m.eudrConsentAt ? (
+              <CheckCircle2 size={11} color={COLORS.brandPrimary} />
+            ) : (
+              <AlertTriangle size={11} color={COLORS.amber[500]} />
+            )}
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: '700',
+                color: m.eudrConsentAt ? COLORS.brandPrimary : COLORS.amber[500],
+              }}
+            >
+              {m.eudrConsentAt ? t('eudrConsent') : t('consentPending')}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'actions',
+        header: '',
+        width: 190,
+        align: 'right',
+        render: (m) => (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'flex-end',
+              gap: 8,
+            }}
+          >
+            {!m.eudrConsentAt && (
+              <TouchableOpacity
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: withAlpha(COLORS.amber[500], 0.4),
+                }}
+                onPress={() => {
+                  recordMemberConsent(m.memberNumber);
+                  void pushCoopMember(m.memberNumber).catch(() => {});
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Record EUDR consent for ${m.name}`}
+              >
+                <Text style={{ fontSize: 10, fontWeight: '700', color: COLORS.amber[500] }}>
+                  {t('recordConsent')}
+                </Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              style={[styles.creditPassportBtn, { backgroundColor: colors.primaryLight }]}
+              onPress={() => {
+                setSelectedGrowerForCredit(m);
+                setShowUnderwritingModal(true);
+              }}
+              accessibilityRole="button"
+            >
+              <Award size={13} color={colors.primary} />
+              <Text style={[styles.creditPassportBtnText, { color: colors.primary }]}>
+                Credit Passport
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ),
+      },
+    ],
+    [colors, t, recordMemberConsent]
+  );
+
+  // Dense EUDR sourced-lots table for desktop widths.
+  const lotTableColumns = useMemo<DataTableColumn<SourcedLot>[]>(
+    () => [
+      {
+        key: 'lot',
+        header: 'Lot',
+        render: (lot) => (
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <Text
+                style={{ fontSize: 12, fontWeight: '800', color: colors.text }}
+                numberOfLines={1}
+              >
+                {lot.lotNumber}
+              </Text>
+              <Text
+                style={{
+                  fontSize: 9,
+                  fontWeight: '800',
+                  color: colors.primary,
+                  backgroundColor: colors.primaryLight,
+                  paddingHorizontal: 5,
+                  paddingVertical: 2,
+                  borderRadius: 4,
+                  overflow: 'hidden',
+                }}
+              >
+                {lot.grade}
+              </Text>
+            </View>
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+              {lot.coopName} • {lot.wetMillName}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'net',
+        header: 'Net kg',
+        width: 80,
+        align: 'right',
+        render: (lot) => (
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+            {lot.netParchmentWeightKg}
+          </Text>
+        ),
+      },
+      {
+        key: 'bags',
+        header: 'Bags',
+        width: 56,
+        align: 'right',
+        render: (lot) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }}>{lot.bagCount}</Text>
+        ),
+      },
+      {
+        key: 'cherry',
+        header: 'Cherry kg',
+        width: 84,
+        align: 'right',
+        render: (lot) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }}>{lot.cherryEquivalentKg}</Text>
+        ),
+      },
+      {
+        key: 'cupping',
+        header: 'Cupping',
+        width: 70,
+        align: 'right',
+        render: (lot) => (
+          <Text style={{ fontSize: 11, fontWeight: '700', color: colors.primary }}>
+            {lot.cuppingScore || 88.0}
+          </Text>
+        ),
+      },
+      {
+        key: 'moisture',
+        header: 'Moisture',
+        width: 70,
+        align: 'right',
+        render: (lot) => (
+          <Text style={{ fontSize: 11, color: colors.textMute }}>{lot.moisturePct}%</Text>
+        ),
+      },
+      {
+        key: 'geo',
+        header: 'Polygon',
+        width: 150,
+        render: (lot) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }} numberOfLines={1}>
+            #{lot.eudrLocation.polygonId} • WGS84 ({validateLotPolygon(lot.id).vertexCount} pts)
+          </Text>
+        ),
+      },
+      {
+        key: 'dossier',
+        header: '',
+        width: 120,
+        align: 'right',
+        render: (lot) => (
+          <TouchableOpacity
+            style={[styles.eudrDossierBtn, { backgroundColor: colors.primaryLight }]}
+            onPress={() => handleOpenEudrDossier(lot)}
+            accessibilityRole="button"
+          >
+            <FileText size={12} color={colors.primary} />
+            <Text style={[styles.eudrDossierBtnText, { color: colors.primary }]}>EUDR</Text>
+          </TouchableOpacity>
+        ),
+      },
+    ],
+    [colors]
+  );
+
+  // Dense payout batch register for desktop widths.
+  const batchTableColumns = useMemo<DataTableColumn<PayoutBatchRecord>[]>(
+    () => [
+      {
+        key: 'batch',
+        header: 'Batch',
+        render: (batch) => (
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }} numberOfLines={1}>
+              {batch.batchCode}
+            </Text>
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+              {batch.recipientCount} wakulima
+              {batch.disbursedAt
+                ? ` • ${new Date(batch.disbursedAt).toLocaleDateString()}`
+                : ' • pending dispatch'}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'amount',
+        header: 'Total',
+        width: 110,
+        align: 'right',
+        render: (batch) => (
+          <Text style={{ fontSize: 12, fontWeight: '800', color: colors.text }}>
+            {formatMoney(batch.totalKes, market, { form: 'code' })}
+          </Text>
+        ),
+      },
+      {
+        key: 'hash',
+        header: 'Idempotency',
+        width: 140,
+        render: (batch) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }} numberOfLines={1}>
+            #{batch.idempotencyHash}
+          </Text>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        width: 100,
+        align: 'center',
+        render: (batch) => {
+          const ok = batch.status === 'disbursed' && !batch.isSample;
+          return (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 4,
+                alignSelf: 'center',
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: ok ? colors.primaryLight : withAlpha(COLORS.amber[500], 0.12),
+              }}
+            >
+              <Check size={10} color={ok ? colors.primary : COLORS.amber[500]} />
+              <Text
+                style={{
+                  fontSize: 10,
+                  fontWeight: '700',
+                  color: ok ? colors.primary : COLORS.amber[500],
+                }}
+              >
+                {batch.isSample
+                  ? 'SAMPLE'
+                  : batch.status === 'disbursed'
+                    ? 'DISBURSED'
+                    : batch.status.toUpperCase()}
+              </Text>
+            </View>
+          );
+        },
+      },
+    ],
+    [colors, market]
+  );
 
   // Execute Payout Handler with error boundary
   const handleExecutePayout = () => {
@@ -909,15 +1316,17 @@ export default function EnterpriseSaaSWebScreen() {
                     <Text style={[styles.kpiValueBig, { color: COLORS.amber[500] }]}>
                       {formatMoney(coopSummary.totalAdvanceLiabilityKes, market, { form: 'code' })}
                     </Text>
-                    <TouchableOpacity
-                      style={styles.payoutMiniBtn}
-                      onPress={() => setShowPayoutModal(true)}
-                    >
-                      <Zap size={11} color={COLORS.cardLight} />
-                      <Text style={[styles.payoutMiniBtnText, { color: COLORS.cardLight }]}>
-                        Disburse via M-Pesa
-                      </Text>
-                    </TouchableOpacity>
+                    {canRequestPayout && (
+                      <TouchableOpacity
+                        style={styles.payoutMiniBtn}
+                        onPress={() => setShowPayoutModal(true)}
+                      >
+                        <Zap size={11} color={COLORS.cardLight} />
+                        <Text style={[styles.payoutMiniBtnText, { color: COLORS.cardLight }]}>
+                          Disburse via M-Pesa
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </GlassCard>
 
                   {/* KPI 4: EUDR Compliance Rate */}
@@ -1131,7 +1540,19 @@ export default function EnterpriseSaaSWebScreen() {
 
                 {/* Deliveries Stream */}
                 <View style={{ gap: 10 }}>
-                  {filteredDeliveries.length === 0 ? (
+                  {isDesktop ? (
+                    <EnterpriseDataTable
+                      columns={deliveryTableColumns}
+                      rows={filteredDeliveries.slice(0, 50)}
+                      rowKey={(d) => d.id}
+                      colors={colors}
+                      emptyMessage="Hakuna Tiketi Zilizopatikana"
+                      searchText={(d) =>
+                        `${d.farmerName} ${d.memberNumber} ${d.variety} ${d.grade} ${d.receiptChecksum}`
+                      }
+                      searchPlaceholder="Filter deliveries…"
+                    />
+                  ) : filteredDeliveries.length === 0 ? (
                     <GlassCard style={styles.emptyStateCard}>
                       <Scale
                         size={28}
@@ -1231,104 +1652,120 @@ export default function EnterpriseSaaSWebScreen() {
                 </View>
 
                 <View style={{ gap: 14 }}>
-                  {orgLots.length === 0 ? (
+                  {isDesktop ? (
+                    <EnterpriseDataTable
+                      columns={lotTableColumns}
+                      rows={orgLots.slice(0, LIST_RENDER_CAP)}
+                      rowKey={(lot) => lot.id}
+                      colors={colors}
+                      emptyMessage={t('noSourcedLotsRegisteredFor')}
+                      searchText={(lot) =>
+                        `${lot.lotNumber} ${lot.grade} ${lot.wetMillName} ${lot.coopName} ${lot.eudrLocation}`
+                      }
+                      searchPlaceholder="Filter lots…"
+                    />
+                  ) : orgLots.length === 0 ? (
                     <GlassCard style={styles.lotCard}>
                       <Text style={[styles.emptyStateSub, { color: colors.textMute }]}>
                         {t('noSourcedLotsRegisteredFor')}
                       </Text>
                     </GlassCard>
                   ) : null}
-                  {orgLots.slice(0, LIST_RENDER_CAP).map((lot) => (
-                    <GlassCard key={lot.id} style={styles.lotCard}>
-                      <View style={styles.lotTopRow}>
-                        <View>
-                          <View style={styles.lotCodeRow}>
-                            <Text style={[styles.lotCodeText, { color: colors.text }]}>
-                              {lot.lotNumber}
-                            </Text>
-                            <View style={styles.lotGradeBadge}>
-                              <Text style={styles.lotGradeBadgeText}>GRADE {lot.grade}</Text>
-                            </View>
-                          </View>
-                          <Text style={[styles.lotOriginText, { color: colors.textMute }]}>
-                            {lot.coopName} • {lot.wetMillName}
-                          </Text>
-                        </View>
-
-                        <TouchableOpacity
-                          style={[styles.eudrDossierBtn, { backgroundColor: colors.primaryLight }]}
-                          onPress={() => handleOpenEudrDossier(lot)}
-                        >
-                          <FileText size={13} color={colors.primary} />
-                          <Text style={[styles.eudrDossierBtnText, { color: colors.primary }]}>
-                            Dossier EUDR
-                          </Text>
-                        </TouchableOpacity>
-                      </View>
-
-                      {/* Lot Specifications Grid */}
-                      <View style={styles.lotMetricsGrid}>
-                        <View style={styles.lotMetricCol}>
-                          <Text style={styles.lotMetricLabel}>Net Mass</Text>
-                          <Text style={[styles.lotMetricVal, { color: colors.text }]}>
-                            {lot.netParchmentWeightKg} kg
-                          </Text>
-                          <Text style={styles.lotMetricSub}>{lot.bagCount} bags (60kg)</Text>
-                        </View>
-                        <View style={styles.lotMetricCol}>
-                          <Text style={styles.lotMetricLabel}>Cherry Equiv</Text>
-                          <Text style={[styles.lotMetricVal, { color: colors.text }]}>
-                            {lot.cherryEquivalentKg} kg
-                          </Text>
-                          <Text style={styles.lotMetricSub}>5.5:1 ratio</Text>
-                        </View>
-                        <View style={styles.lotMetricCol}>
-                          <Text style={styles.lotMetricLabel}>Cupping Score</Text>
-                          <Text style={[styles.lotMetricVal, { color: colors.primary }]}>
-                            {lot.cuppingScore || 88.0} / 100
-                          </Text>
-                          <Text style={styles.lotMetricSub}>Specialty Grade</Text>
-                        </View>
-                        <View style={styles.lotMetricCol}>
-                          <Text style={styles.lotMetricLabel}>Moisture</Text>
-                          <Text style={[styles.lotMetricVal, { color: colors.text }]}>
-                            {lot.moisturePct}%
-                          </Text>
-                          <Text style={styles.lotMetricSub}>Dry Target</Text>
-                        </View>
-                      </View>
-
-                      {/* Satellite & WGS84 Geolocation Status */}
-                      <View style={styles.satelliteVerifyBox}>
-                        <ShieldCheck size={14} color={COLORS.cyan[500]} />
-                        <View style={{ flex: 1 }}>
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              marginBottom: 2,
-                            }}
-                          >
-                            <Text style={styles.satelliteVerifyTitle}>
-                              Polygon #{lot.eudrLocation.polygonId} • Deforestation-Free
-                            </Text>
-                            <View style={styles.wgs84Badge}>
-                              <Text style={styles.wgs84BadgeText}>
-                                WGS84 Closed ({validateLotPolygon(lot.id).vertexCount} pts)
+                  {!isDesktop &&
+                    orgLots.slice(0, LIST_RENDER_CAP).map((lot) => (
+                      <GlassCard key={lot.id} style={styles.lotCard}>
+                        <View style={styles.lotTopRow}>
+                          <View>
+                            <View style={styles.lotCodeRow}>
+                              <Text style={[styles.lotCodeText, { color: colors.text }]}>
+                                {lot.lotNumber}
                               </Text>
+                              <View style={styles.lotGradeBadge}>
+                                <Text style={styles.lotGradeBadgeText}>GRADE {lot.grade}</Text>
+                              </View>
                             </View>
+                            <Text style={[styles.lotOriginText, { color: colors.textMute }]}>
+                              {lot.coopName} • {lot.wetMillName}
+                            </Text>
                           </View>
-                          <Text style={styles.satelliteVerifySub}>
-                            Centroid ({lot.eudrLocation.centroidLatitude},{' '}
-                            {lot.eudrLocation.centroidLongitude}) • Audit:{' '}
-                            {lot.eudrLocation.assessmentDate} •{' '}
-                            {lot.eudrLocation.assessmentAuthority}
-                          </Text>
+
+                          <TouchableOpacity
+                            style={[
+                              styles.eudrDossierBtn,
+                              { backgroundColor: colors.primaryLight },
+                            ]}
+                            onPress={() => handleOpenEudrDossier(lot)}
+                          >
+                            <FileText size={13} color={colors.primary} />
+                            <Text style={[styles.eudrDossierBtnText, { color: colors.primary }]}>
+                              Dossier EUDR
+                            </Text>
+                          </TouchableOpacity>
                         </View>
-                      </View>
-                    </GlassCard>
-                  ))}
+
+                        {/* Lot Specifications Grid */}
+                        <View style={styles.lotMetricsGrid}>
+                          <View style={styles.lotMetricCol}>
+                            <Text style={styles.lotMetricLabel}>Net Mass</Text>
+                            <Text style={[styles.lotMetricVal, { color: colors.text }]}>
+                              {lot.netParchmentWeightKg} kg
+                            </Text>
+                            <Text style={styles.lotMetricSub}>{lot.bagCount} bags (60kg)</Text>
+                          </View>
+                          <View style={styles.lotMetricCol}>
+                            <Text style={styles.lotMetricLabel}>Cherry Equiv</Text>
+                            <Text style={[styles.lotMetricVal, { color: colors.text }]}>
+                              {lot.cherryEquivalentKg} kg
+                            </Text>
+                            <Text style={styles.lotMetricSub}>5.5:1 ratio</Text>
+                          </View>
+                          <View style={styles.lotMetricCol}>
+                            <Text style={styles.lotMetricLabel}>Cupping Score</Text>
+                            <Text style={[styles.lotMetricVal, { color: colors.primary }]}>
+                              {lot.cuppingScore || 88.0} / 100
+                            </Text>
+                            <Text style={styles.lotMetricSub}>Specialty Grade</Text>
+                          </View>
+                          <View style={styles.lotMetricCol}>
+                            <Text style={styles.lotMetricLabel}>Moisture</Text>
+                            <Text style={[styles.lotMetricVal, { color: colors.text }]}>
+                              {lot.moisturePct}%
+                            </Text>
+                            <Text style={styles.lotMetricSub}>Dry Target</Text>
+                          </View>
+                        </View>
+
+                        {/* Satellite & WGS84 Geolocation Status */}
+                        <View style={styles.satelliteVerifyBox}>
+                          <ShieldCheck size={14} color={COLORS.cyan[500]} />
+                          <View style={{ flex: 1 }}>
+                            <View
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                marginBottom: 2,
+                              }}
+                            >
+                              <Text style={styles.satelliteVerifyTitle}>
+                                Polygon #{lot.eudrLocation.polygonId} • Deforestation-Free
+                              </Text>
+                              <View style={styles.wgs84Badge}>
+                                <Text style={styles.wgs84BadgeText}>
+                                  WGS84 Closed ({validateLotPolygon(lot.id).vertexCount} pts)
+                                </Text>
+                              </View>
+                            </View>
+                            <Text style={styles.satelliteVerifySub}>
+                              Centroid ({lot.eudrLocation.centroidLatitude},{' '}
+                              {lot.eudrLocation.centroidLongitude}) • Audit:{' '}
+                              {lot.eudrLocation.assessmentDate} •{' '}
+                              {lot.eudrLocation.assessmentAuthority}
+                            </Text>
+                          </View>
+                        </View>
+                      </GlassCard>
+                    ))}
                   {orgLots.length > LIST_RENDER_CAP ? (
                     <Text style={[styles.sectionSubtitle, { color: colors.textMute }]}>
                       {t('moreNotShown', { count: orgLots.length - LIST_RENDER_CAP })}
@@ -1404,15 +1841,17 @@ export default function EnterpriseSaaSWebScreen() {
                     to smallholders' registered M-Pesa accounts.
                   </Text>
 
-                  <TouchableOpacity
-                    style={styles.payoutActionBtn}
-                    onPress={() => setShowPayoutModal(true)}
-                  >
-                    <Zap size={18} color={COLORS.bgDark} />
-                    <Text style={styles.payoutActionBtnText}>
-                      Disburse Batch Payout via M-Pesa (1-Click)
-                    </Text>
-                  </TouchableOpacity>
+                  {canRequestPayout && (
+                    <TouchableOpacity
+                      style={styles.payoutActionBtn}
+                      onPress={() => setShowPayoutModal(true)}
+                    >
+                      <Zap size={18} color={COLORS.bgDark} />
+                      <Text style={styles.payoutActionBtnText}>
+                        Disburse Batch Payout via M-Pesa (1-Click)
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </GlassCard>
 
                 {/* Payout Batch History */}
@@ -1426,68 +1865,82 @@ export default function EnterpriseSaaSWebScreen() {
                 </View>
 
                 <View style={{ gap: 10 }}>
-                  {payoutBatches.slice(0, LIST_RENDER_CAP).map((batch) => (
-                    <GlassCard key={batch.id} style={styles.batchCard}>
-                      <View style={styles.batchTopRow}>
-                        <View>
-                          <Text style={[styles.batchCode, { color: colors.text }]}>
-                            {batch.batchCode}
-                          </Text>
-                          <Text style={[styles.batchMeta, { color: colors.textMute }]}>
-                            {batch.recipientCount} wakulima
-                            {batch.disbursedAt
-                              ? ` • ${new Date(batch.disbursedAt).toLocaleDateString()}`
-                              : ' • pending dispatch'}
+                  {isDesktop ? (
+                    <EnterpriseDataTable
+                      columns={batchTableColumns}
+                      rows={payoutBatches.slice(0, LIST_RENDER_CAP)}
+                      rowKey={(batch) => batch.id}
+                      colors={colors}
+                      emptyMessage="No payout batches yet"
+                      searchText={(batch) =>
+                        `${batch.batchCode} ${batch.status} ${batch.idempotencyHash}`
+                      }
+                      searchPlaceholder="Filter batches…"
+                    />
+                  ) : null}
+                  {!isDesktop &&
+                    payoutBatches.slice(0, LIST_RENDER_CAP).map((batch) => (
+                      <GlassCard key={batch.id} style={styles.batchCard}>
+                        <View style={styles.batchTopRow}>
+                          <View>
+                            <Text style={[styles.batchCode, { color: colors.text }]}>
+                              {batch.batchCode}
+                            </Text>
+                            <Text style={[styles.batchMeta, { color: colors.textMute }]}>
+                              {batch.recipientCount} wakulima
+                              {batch.disbursedAt
+                                ? ` • ${new Date(batch.disbursedAt).toLocaleDateString()}`
+                                : ' • pending dispatch'}
+                            </Text>
+                          </View>
+                          <Text style={styles.batchAmount}>
+                            {formatMoney(batch.totalKes, market, { form: 'code' })}
                           </Text>
                         </View>
-                        <Text style={styles.batchAmount}>
-                          {formatMoney(batch.totalKes, market, { form: 'code' })}
-                        </Text>
-                      </View>
-                      <View style={styles.batchBottomRow}>
-                        <Text style={styles.idempotencyHash}>
-                          IDEMPOTENCY HASH: #{batch.idempotencyHash}
-                        </Text>
-                        <View
-                          style={[
-                            styles.disbursedBadge,
-                            {
-                              backgroundColor:
-                                batch.status === 'disbursed' && !batch.isSample
-                                  ? colors.primaryLight
-                                  : withAlpha(COLORS.amber[500], 0.12),
-                            },
-                          ]}
-                        >
-                          <Check
-                            size={10}
-                            color={
-                              batch.status === 'disbursed' && !batch.isSample
-                                ? colors.primary
-                                : COLORS.amber[500]
-                            }
-                          />
-                          <Text
+                        <View style={styles.batchBottomRow}>
+                          <Text style={styles.idempotencyHash}>
+                            IDEMPOTENCY HASH: #{batch.idempotencyHash}
+                          </Text>
+                          <View
                             style={[
-                              styles.disbursedBadgeText,
+                              styles.disbursedBadge,
                               {
-                                color:
+                                backgroundColor:
                                   batch.status === 'disbursed' && !batch.isSample
-                                    ? colors.primary
-                                    : COLORS.amber[500],
+                                    ? colors.primaryLight
+                                    : withAlpha(COLORS.amber[500], 0.12),
                               },
                             ]}
                           >
-                            {batch.isSample
-                              ? 'SAMPLE'
-                              : batch.status === 'disbursed'
-                                ? 'DISBURSED'
-                                : batch.status.toUpperCase()}
-                          </Text>
+                            <Check
+                              size={10}
+                              color={
+                                batch.status === 'disbursed' && !batch.isSample
+                                  ? colors.primary
+                                  : COLORS.amber[500]
+                              }
+                            />
+                            <Text
+                              style={[
+                                styles.disbursedBadgeText,
+                                {
+                                  color:
+                                    batch.status === 'disbursed' && !batch.isSample
+                                      ? colors.primary
+                                      : COLORS.amber[500],
+                                },
+                              ]}
+                            >
+                              {batch.isSample
+                                ? 'SAMPLE'
+                                : batch.status === 'disbursed'
+                                  ? 'DISBURSED'
+                                  : batch.status.toUpperCase()}
+                            </Text>
+                          </View>
                         </View>
-                      </View>
-                    </GlassCard>
-                  ))}
+                      </GlassCard>
+                    ))}
                   {payoutBatches.length > LIST_RENDER_CAP ? (
                     <Text style={[styles.sectionSubtitle, { color: colors.textMute }]}>
                       {t('moreNotShown', { count: payoutBatches.length - LIST_RENDER_CAP })}
@@ -1512,100 +1965,117 @@ export default function EnterpriseSaaSWebScreen() {
                 </View>
 
                 <View style={{ gap: 10 }}>
-                  {orgMembers.length === 0 ? (
+                  {isDesktop ? (
+                    <EnterpriseDataTable
+                      columns={growerTableColumns}
+                      rows={orgMembers.slice(0, LIST_RENDER_CAP)}
+                      rowKey={(m) => m.memberNumber}
+                      colors={colors}
+                      emptyMessage={t('noGrowersRegisteredForThis')}
+                      searchText={(m) =>
+                        `${m.name} ${m.memberNumber} ${m.phone} ${m.primaryVariety}`
+                      }
+                      searchPlaceholder="Filter growers…"
+                    />
+                  ) : orgMembers.length === 0 ? (
                     <GlassCard style={styles.growerCard}>
                       <Text style={[styles.growerMeta, { color: colors.textMute }]}>
                         {t('noGrowersRegisteredForThis')}
                       </Text>
                     </GlassCard>
                   ) : null}
-                  {orgMembers.slice(0, LIST_RENDER_CAP).map((m) => (
-                    <GlassCard key={m.memberNumber} style={styles.growerCard}>
-                      <View style={styles.growerTopRow}>
-                        <View style={styles.growerInfo}>
-                          <Text style={[styles.growerName, { color: colors.text }]}>{m.name}</Text>
-                          <Text style={[styles.growerMeta, { color: colors.textMute }]}>
-                            #{m.memberNumber} • {m.phone} • Mti {m.treeCount} ({m.primaryVariety})
-                          </Text>
-                        </View>
-
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                          {/* EUDR consent state — amber until the grower
-                              has consented to traceability data processing */}
-                          <View
-                            style={{
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 4,
-                              paddingHorizontal: 8,
-                              paddingVertical: 4,
-                              borderRadius: 8,
-                              backgroundColor: m.eudrConsentAt
-                                ? withAlpha(COLORS.brandPrimary, 0.12)
-                                : withAlpha(COLORS.amber[500], 0.12),
-                            }}
-                          >
-                            {m.eudrConsentAt ? (
-                              <CheckCircle2 size={11} color={COLORS.brandPrimary} />
-                            ) : (
-                              <AlertTriangle size={11} color={COLORS.amber[500]} />
-                            )}
-                            <Text
-                              style={{
-                                fontSize: 10,
-                                fontWeight: '700',
-                                color: m.eudrConsentAt ? COLORS.brandPrimary : COLORS.amber[500],
-                              }}
-                            >
-                              {m.eudrConsentAt ? t('eudrConsent') : t('consentPending')}
+                  {!isDesktop &&
+                    orgMembers.slice(0, LIST_RENDER_CAP).map((m) => (
+                      <GlassCard key={m.memberNumber} style={styles.growerCard}>
+                        <View style={styles.growerTopRow}>
+                          <View style={styles.growerInfo}>
+                            <Text style={[styles.growerName, { color: colors.text }]}>
+                              {m.name}
+                            </Text>
+                            <Text style={[styles.growerMeta, { color: colors.textMute }]}>
+                              #{m.memberNumber} • {m.phone} • Mti {m.treeCount} ({m.primaryVariety})
                             </Text>
                           </View>
-                          {!m.eudrConsentAt && (
-                            <TouchableOpacity
+
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            {/* EUDR consent state — amber until the grower
+                              has consented to traceability data processing */}
+                            <View
                               style={{
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 4,
+                                paddingHorizontal: 8,
+                                paddingVertical: 4,
                                 borderRadius: 8,
-                                borderWidth: 1,
-                                borderColor: withAlpha(COLORS.amber[500], 0.4),
+                                backgroundColor: m.eudrConsentAt
+                                  ? withAlpha(COLORS.brandPrimary, 0.12)
+                                  : withAlpha(COLORS.amber[500], 0.12),
                               }}
-                              onPress={() => {
-                                recordMemberConsent(m.memberNumber);
-                                void pushCoopMember(m.memberNumber).catch(() => {});
-                              }}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Record EUDR consent for ${m.name}`}
                             >
+                              {m.eudrConsentAt ? (
+                                <CheckCircle2 size={11} color={COLORS.brandPrimary} />
+                              ) : (
+                                <AlertTriangle size={11} color={COLORS.amber[500]} />
+                              )}
                               <Text
                                 style={{
                                   fontSize: 10,
                                   fontWeight: '700',
-                                  color: COLORS.amber[500],
+                                  color: m.eudrConsentAt ? COLORS.brandPrimary : COLORS.amber[500],
                                 }}
                               >
-                                {t('recordConsent')}
+                                {m.eudrConsentAt ? t('eudrConsent') : t('consentPending')}
+                              </Text>
+                            </View>
+                            {!m.eudrConsentAt && (
+                              <TouchableOpacity
+                                style={{
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 6,
+                                  borderRadius: 8,
+                                  borderWidth: 1,
+                                  borderColor: withAlpha(COLORS.amber[500], 0.4),
+                                }}
+                                onPress={() => {
+                                  recordMemberConsent(m.memberNumber);
+                                  void pushCoopMember(m.memberNumber).catch(() => {});
+                                }}
+                                accessibilityRole="button"
+                                accessibilityLabel={`Record EUDR consent for ${m.name}`}
+                              >
+                                <Text
+                                  style={{
+                                    fontSize: 10,
+                                    fontWeight: '700',
+                                    color: COLORS.amber[500],
+                                  }}
+                                >
+                                  {t('recordConsent')}
+                                </Text>
+                              </TouchableOpacity>
+                            )}
+                            <TouchableOpacity
+                              style={[
+                                styles.creditPassportBtn,
+                                { backgroundColor: colors.primaryLight },
+                              ]}
+                              onPress={() => {
+                                setSelectedGrowerForCredit(m);
+                                setShowUnderwritingModal(true);
+                              }}
+                            >
+                              <Award size={13} color={colors.primary} />
+                              <Text
+                                style={[styles.creditPassportBtnText, { color: colors.primary }]}
+                              >
+                                Credit Passport
                               </Text>
                             </TouchableOpacity>
-                          )}
-                          <TouchableOpacity
-                            style={[
-                              styles.creditPassportBtn,
-                              { backgroundColor: colors.primaryLight },
-                            ]}
-                            onPress={() => {
-                              setSelectedGrowerForCredit(m);
-                              setShowUnderwritingModal(true);
-                            }}
-                          >
-                            <Award size={13} color={colors.primary} />
-                            <Text style={[styles.creditPassportBtnText, { color: colors.primary }]}>
-                              Credit Passport
-                            </Text>
-                          </TouchableOpacity>
+                          </View>
                         </View>
-                      </View>
-                    </GlassCard>
-                  ))}
+                      </GlassCard>
+                    ))}
                   {orgMembers.length > LIST_RENDER_CAP ? (
                     <Text style={[styles.sectionSubtitle, { color: colors.textMute }]}>
                       {t('moreNotShown', { count: orgMembers.length - LIST_RENDER_CAP })}
@@ -2724,6 +3194,8 @@ const styles = StyleSheet.create({
   },
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 18,
@@ -2767,8 +3239,12 @@ const styles = StyleSheet.create({
   },
   topBarRight: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    rowGap: 6,
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
   },
   roleBadge: {
     flexDirection: 'row',

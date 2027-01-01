@@ -1,12 +1,76 @@
+import { createContext, useContext } from 'react';
 import { useColorScheme } from 'react-native';
 import { useKilimoStore } from '../store/useKilimoStore';
 import { COLORS, withAlpha } from './colors';
 
 export { COLORS, withAlpha };
 
+/**
+ * Product boundary theming. The consumer app and the ERP share components
+ * (PageScaffold, GlassCard, screens) but must not share a visual identity.
+ * EnterpriseShell provides `true`; everything rendered inside the ERP
+ * subtree then resolves the cooler, denser "operations" palette below.
+ * Default is the consumer palette, so tests and non-shell usage are unchanged.
+ */
+export const EnterpriseThemeContext = createContext(false);
+
+function consumerColors(isDark: boolean) {
+  return {
+    // Mode-aware so the brand reads with AA contrast on both surfaces.
+    primary: isDark ? COLORS.brandPrimaryBright : COLORS.brandPrimary,
+    primaryDim: COLORS.brandPrimaryDim,
+    primaryLight: isDark
+      ? withAlpha(COLORS.brandPrimaryBright, 0.18)
+      : withAlpha(COLORS.brandPrimary, 0.1),
+    green: COLORS.green,
+
+    background: isDark ? COLORS.bgDark : COLORS.bgLight,
+    card: isDark ? COLORS.cardDark : COLORS.cardLight,
+    cardSolid: isDark ? COLORS.cardDark : COLORS.cardLight,
+
+    text: isDark ? COLORS.ivory : COLORS.textInk,
+    textMute: isDark ? COLORS.slate[400] : COLORS.flint, // slate-400 on dark, flint on light — both AA
+
+    border: isDark ? withAlpha(COLORS.brandPrimaryBright, 0.14) : COLORS.sand,
+    borderSolid: isDark ? '#1E2E1E' : COLORS.sand,
+
+    tabBar: isDark ? COLORS.bgDark : COLORS.white,
+    glass: isDark ? withAlpha(COLORS.ink[800], 0.8) : withAlpha(COLORS.white, 0.88),
+    glow: isDark
+      ? withAlpha(COLORS.brandPrimaryBright, 0.14)
+      : withAlpha(COLORS.brandPrimary, 0.09),
+    slate: COLORS.slate,
+
+    success: COLORS.success,
+    warning: COLORS.warning,
+    error: COLORS.error,
+    info: COLORS.info,
+  };
+}
+
+/**
+ * ERP palette — same brand green, but a cool mineral ground, crisp white
+ * cards, and slate hairlines instead of the consumer app's warm bone/ivory.
+ * Reads as "operations console" next to the farmer app's warm editorial feel.
+ */
+function enterpriseColors(isDark: boolean) {
+  return {
+    ...consumerColors(isDark),
+    background: isDark ? COLORS.slate[950] : COLORS.slate[50],
+    card: isDark ? COLORS.slate[900] : COLORS.white,
+    cardSolid: isDark ? COLORS.slate[900] : COLORS.white,
+    textMute: isDark ? COLORS.slate[400] : COLORS.slate[500],
+    border: isDark ? withAlpha(COLORS.slate[400], 0.16) : COLORS.slate[200],
+    borderSolid: isDark ? COLORS.slate[800] : COLORS.slate[200],
+    tabBar: isDark ? COLORS.slate[950] : COLORS.white,
+    glass: isDark ? withAlpha(COLORS.slate[900], 0.8) : withAlpha(COLORS.white, 0.88),
+  };
+}
+
 export const useTheme = () => {
   const systemScheme = useColorScheme();
   const themePreference = useKilimoStore((s) => s.themePreference);
+  const isEnterprise = useContext(EnterpriseThemeContext);
 
   let isDark: boolean;
   if (themePreference === 'dark') {
@@ -17,39 +81,11 @@ export const useTheme = () => {
     isDark = systemScheme === 'dark';
   }
 
+  const colors = isEnterprise ? enterpriseColors(isDark) : consumerColors(isDark);
+
   return {
     isDark,
-    colors: {
-      // Mode-aware so the brand reads with AA contrast on both surfaces.
-      primary: isDark ? COLORS.brandPrimaryBright : COLORS.brandPrimary,
-      primaryDim: COLORS.brandPrimaryDim,
-      primaryLight: isDark
-        ? withAlpha(COLORS.brandPrimaryBright, 0.18)
-        : withAlpha(COLORS.brandPrimary, 0.1),
-      green: COLORS.green,
-
-      background: isDark ? COLORS.bgDark : COLORS.bgLight,
-      card: isDark ? COLORS.cardDark : COLORS.cardLight,
-      cardSolid: isDark ? COLORS.cardDark : COLORS.cardLight,
-
-      text: isDark ? COLORS.ivory : COLORS.textInk,
-      textMute: isDark ? COLORS.slate[400] : COLORS.flint, // slate-400 on dark, flint on light — both AA
-
-      border: isDark ? withAlpha(COLORS.brandPrimaryBright, 0.14) : COLORS.sand,
-      borderSolid: isDark ? '#1E2E1E' : COLORS.sand,
-
-      tabBar: isDark ? COLORS.bgDark : COLORS.white,
-      glass: isDark ? withAlpha(COLORS.ink[800], 0.8) : withAlpha(COLORS.white, 0.88),
-      glow: isDark
-        ? withAlpha(COLORS.brandPrimaryBright, 0.14)
-        : withAlpha(COLORS.brandPrimary, 0.09),
-      slate: COLORS.slate,
-
-      success: COLORS.success,
-      warning: COLORS.warning,
-      error: COLORS.error,
-      info: COLORS.info,
-    },
+    colors,
     spacing: {
       xs: 4,
       sm: 8,

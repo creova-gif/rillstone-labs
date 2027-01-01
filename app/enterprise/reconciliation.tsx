@@ -23,6 +23,7 @@ import {
   Alert,
   Modal,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
@@ -56,8 +57,14 @@ import {
   StaffRole as _StaffRole,
   CoffeeGrade,
   PayoutBatchRecord,
+  EnterpriseDelivery,
 } from '../../store/useEnterpriseStore';
+import {
+  EnterpriseDataTable,
+  DataTableColumn,
+} from '../../components/enterprise/EnterpriseDataTable';
 import { requestApproval } from '../../lib/enterprise/approvals';
+import { canPerformEnterpriseAction } from '../../lib/enterprise/permissions';
 import { refreshPendingPayoutBatches } from '../../lib/payments/payoutDispatch';
 import { listPayoutRecords } from '../../lib/payments/payoutClient';
 import { resolveOrgUuid } from '../../lib/enterprise/deliverySync';
@@ -77,6 +84,8 @@ export default function EnterpriseReconciliationScreen() {
   const { t } = useT('enterprise');
   const router = useRouter();
   const { colors, isDark } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 860;
 
   const activeOrgId = useEnterpriseStore((s) => s.activeOrgId);
   const organizations = useEnterpriseStore((s) => s.organizations);
@@ -88,6 +97,9 @@ export default function EnterpriseReconciliationScreen() {
   const setActiveRole = useEnterpriseStore((s) => s.setActiveRole);
   const isExporter = activeRole === 'exporter_staff';
   const isTreasurer = !isExporter;
+  // Payout batch requests are a treasury function — board_member and clerk
+  // can view reconciliation but cannot initiate disbursement requests.
+  const canRequestPayout = canPerformEnterpriseAction(activeRole, 'request_payout_batch');
 
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<'all' | CoffeeGrade>('all');
   const [showPayoutModal, setShowPayoutModal] = useState(false);
@@ -184,6 +196,99 @@ export default function EnterpriseReconciliationScreen() {
       return matchOrg && matchGrade;
     });
   }, [deliveries, activeOrgId, selectedGradeFilter]);
+
+  // Dense intake-ticket table for desktop widths.
+  const ticketColumns = useMemo<DataTableColumn<EnterpriseDelivery>[]>(
+    () => [
+      {
+        key: 'farmer',
+        header: 'Grower',
+        render: (d) => (
+          <View>
+            <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+              {d.farmerName}
+            </Text>
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+              #{d.memberNumber} • {d.variety}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'net',
+        header: 'Net kg',
+        width: 80,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+            {d.netWeightKg}
+          </Text>
+        ),
+      },
+      {
+        key: 'grade',
+        header: 'Grade',
+        width: 110,
+        render: (d) => (
+          <View
+            style={{
+              alignSelf: 'flex-start',
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+              backgroundColor:
+                d.grade === 'buni'
+                  ? withAlpha(COLORS.amber[500], 0.12)
+                  : withAlpha(COLORS.brandPrimary, 0.12),
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 10,
+                fontWeight: '700',
+                color: d.grade === 'buni' ? COLORS.amber[500] : COLORS.brandPrimary,
+              }}
+            >
+              {d.grade === 'buni' ? 'BUNI' : 'GRADE 1'}
+            </Text>
+          </View>
+        ),
+      },
+      {
+        key: 'advance',
+        header: 'Advance',
+        width: 110,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+            {formatMoney(d.totalAdvanceKes, market, { form: 'code' })}
+          </Text>
+        ),
+      },
+      {
+        key: 'receipt',
+        header: 'Receipt',
+        width: 110,
+        render: (d) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }} numberOfLines={1}>
+            #{d.receiptChecksum.slice(0, 8)}
+          </Text>
+        ),
+      },
+      {
+        key: 'time',
+        header: 'Logged',
+        width: 90,
+        align: 'right',
+        render: (d) => (
+          <Text style={{ fontSize: 10, color: colors.textMute }}>
+            {new Date(d.createdAt).toLocaleDateString(localeTag(market))}
+          </Text>
+        ),
+      },
+    ],
+    [colors, market]
+  );
 
   // Deterministic Anomaly Flagging: Any delivery > 200kg requires verification
   const anomaliesCount = useMemo(() => {
@@ -669,25 +774,29 @@ export default function EnterpriseReconciliationScreen() {
             </Text>
 
             {/* 1-Click M-Pesa Payout Action */}
-            <TouchableOpacity
-              style={[styles.payoutTriggerBtn, payoutRequested && styles.payoutTriggerBtnSuccess]}
-              onPress={() => setShowPayoutModal(true)}
-              activeOpacity={0.8}
-            >
-              {payoutRequested ? (
-                <>
-                  <CheckCircle2 size={18} color={COLORS.bgDark} />
-                  <Text style={styles.payoutTriggerBtnText}>
-                    {t('payoutRequestRecordedPendingApproval')}
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Zap size={18} color={COLORS.bgDark} />
-                  <Text style={styles.payoutTriggerBtnText}>{t('requestMPesaAdvancePayout')}</Text>
-                </>
-              )}
-            </TouchableOpacity>
+            {canRequestPayout && (
+              <TouchableOpacity
+                style={[styles.payoutTriggerBtn, payoutRequested && styles.payoutTriggerBtnSuccess]}
+                onPress={() => setShowPayoutModal(true)}
+                activeOpacity={0.8}
+              >
+                {payoutRequested ? (
+                  <>
+                    <CheckCircle2 size={18} color={COLORS.bgDark} />
+                    <Text style={styles.payoutTriggerBtnText}>
+                      {t('payoutRequestRecordedPendingApproval')}
+                    </Text>
+                  </>
+                ) : (
+                  <>
+                    <Zap size={18} color={COLORS.bgDark} />
+                    <Text style={styles.payoutTriggerBtnText}>
+                      {t('requestMPesaAdvancePayout')}
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            )}
           </GlassCard>
 
           {/* Delivery Log Section Header & List (Always visible in Tickets tab or Exporter role) */}
@@ -768,38 +877,50 @@ export default function EnterpriseReconciliationScreen() {
 
               {/* Delivery Tickets List */}
               <View style={{ gap: 10 }}>
-                {filteredDeliveries.map((item) => (
-                  <GlassCard key={item.id} style={styles.deliveryTicketCard}>
-                    <View style={styles.ticketTopRow}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.ticketFarmerName, { color: colors.text }]}>
-                          {item.farmerName}
-                        </Text>
-                        <Text style={[styles.ticketMemberMeta, { color: colors.textMute }]}>
-                          #{item.memberNumber} • Aina: {item.variety}
-                        </Text>
+                {isDesktop ? (
+                  <EnterpriseDataTable
+                    columns={ticketColumns}
+                    rows={filteredDeliveries}
+                    rowKey={(d) => d.id}
+                    colors={colors}
+                    emptyMessage="No intake tickets match this filter."
+                    searchText={(d) => `${d.farmerName} ${d.memberNumber} ${d.variety} ${d.grade}`}
+                    searchPlaceholder="Filter tickets…"
+                  />
+                ) : (
+                  filteredDeliveries.map((item) => (
+                    <GlassCard key={item.id} style={styles.deliveryTicketCard}>
+                      <View style={styles.ticketTopRow}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.ticketFarmerName, { color: colors.text }]}>
+                            {item.farmerName}
+                          </Text>
+                          <Text style={[styles.ticketMemberMeta, { color: colors.textMute }]}>
+                            #{item.memberNumber} • Aina: {item.variety}
+                          </Text>
+                        </View>
+
+                        <View style={styles.ticketWeightPill}>
+                          <Text style={styles.ticketWeightText}>{item.netWeightKg} kg</Text>
+                        </View>
                       </View>
 
-                      <View style={styles.ticketWeightPill}>
-                        <Text style={styles.ticketWeightText}>{item.netWeightKg} kg</Text>
-                      </View>
-                    </View>
+                      <View style={styles.ticketDivider} />
 
-                    <View style={styles.ticketDivider} />
+                      <View style={styles.ticketBottomRow}>
+                        <View style={styles.ticketGradeBadge}>
+                          <Text style={styles.ticketGradeText}>
+                            {item.grade === 'buni' ? 'BUNI' : 'GRADE 1 CHERRY'}
+                          </Text>
+                        </View>
 
-                    <View style={styles.ticketBottomRow}>
-                      <View style={styles.ticketGradeBadge}>
-                        <Text style={styles.ticketGradeText}>
-                          {item.grade === 'buni' ? 'BUNI' : 'GRADE 1 CHERRY'}
+                        <Text style={styles.ticketAdvanceKes}>
+                          {formatMoney(item.totalAdvanceKes, market, { form: 'code' })}
                         </Text>
                       </View>
-
-                      <Text style={styles.ticketAdvanceKes}>
-                        {formatMoney(item.totalAdvanceKes, market, { form: 'code' })}
-                      </Text>
-                    </View>
-                  </GlassCard>
-                ))}
+                    </GlassCard>
+                  ))
+                )}
               </View>
             </>
           )}
@@ -1240,7 +1361,8 @@ const styles = StyleSheet.create({
   kpiVal: {
     fontSize: 22,
     fontWeight: '700',
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   kpiSubRow: {
     flexDirection: 'row',
@@ -1267,7 +1389,8 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: '700',
     color: COLORS.brandPrimary,
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   verifiedEscrowBadge: {
     flexDirection: 'row',
@@ -1367,7 +1490,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: COLORS.brandPrimary,
-    fontFamily: 'InstrumentSerif',
+    fontFamily: 'Inter_700Bold',
+    fontVariant: ['tabular-nums'],
   },
   payoutTriggerBtn: {
     flexDirection: 'row',

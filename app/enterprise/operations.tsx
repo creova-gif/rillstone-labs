@@ -16,6 +16,7 @@ import {
   Platform,
   ActivityIndicator,
   KeyboardAvoidingView,
+  useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -45,7 +46,12 @@ import {
   type InventoryItem,
   type PurchaseOrder,
   type ProductionBatch,
+  type LaborShift,
 } from '../../lib/enterprise/erpOps';
+import {
+  EnterpriseDataTable,
+  DataTableColumn,
+} from '../../components/enterprise/EnterpriseDataTable';
 import { formatMoney } from '../../lib/markets';
 
 type OpsTab = 'inventory' | 'procurement' | 'production' | 'labor';
@@ -59,6 +65,7 @@ const input = (colors: any) => ({
   paddingHorizontal: 12,
   paddingVertical: Platform.OS === 'web' ? 8 : 10,
   fontSize: 14,
+  minWidth: 0,
 });
 
 const TABS: {
@@ -75,6 +82,8 @@ const TABS: {
 export default function EnterpriseOperationsScreen() {
   const market = useActiveMarket();
   const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 860;
   const router = useRouter();
   const activeOrgId = useEnterpriseStore((s) => s.activeOrgId);
   const org = useEnterpriseStore((s) => s.organizations.find((o) => o.id === activeOrgId));
@@ -139,6 +148,209 @@ export default function EnterpriseOperationsScreen() {
 
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const inp = input(colors);
+
+  const linkBtnStyle = { fontSize: 11, fontWeight: '700' as const, color: colors.primary };
+
+  const poColumns: DataTableColumn<PurchaseOrder>[] = [
+    {
+      key: 'po',
+      header: 'Purchase order',
+      render: (po) => (
+        <View>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+            {po.po_number}
+          </Text>
+          <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+            {po.supplier_name}
+            {po.notes ? ` · ${po.notes}` : ''}
+          </Text>
+        </View>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: 150,
+      render: (po) => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {statusIcon(po.status)}
+          <Text style={{ fontSize: 11, color: colors.textMute }} numberOfLines={1}>
+            {po.status.replace(/_/g, ' ')}
+          </Text>
+        </View>
+      ),
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      width: 130,
+      align: 'right',
+      render: (po) => (
+        <View>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+            {po.currency} {po.total_cost?.toLocaleString() ?? '—'}
+          </Text>
+          {po.expected_at ? (
+            <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }}>
+              due {po.expected_at}
+            </Text>
+          ) : null}
+        </View>
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      width: 110,
+      align: 'right',
+      render: (po) => {
+        const next =
+          po.status === 'draft'
+            ? { label: 'Send', to: 'sent' as const }
+            : po.status === 'sent'
+              ? { label: 'Approve', to: 'approved' as const }
+              : po.status === 'approved' || po.status === 'partially_received'
+                ? { label: 'Receive', to: 'received' as const }
+                : null;
+        if (!next) return <Text style={{ fontSize: 10, color: colors.textMute }}>—</Text>;
+        return (
+          <TouchableOpacity
+            onPress={() => run(() => updatePurchaseOrderStatus(activeOrgId, po.id, next.to))}
+            accessibilityRole="button"
+            accessibilityLabel={`${next.label} ${po.po_number}`}
+          >
+            <Text style={linkBtnStyle}>{next.label}</Text>
+          </TouchableOpacity>
+        );
+      },
+    },
+  ];
+
+  const batchColumns: DataTableColumn<ProductionBatch>[] = [
+    {
+      key: 'batch',
+      header: 'Batch',
+      render: (b) => (
+        <View>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+            {b.batch_code}
+          </Text>
+          <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+            {b.product_name}
+            {b.operator_name ? ` · ${b.operator_name}` : ''}
+          </Text>
+        </View>
+      ),
+    },
+    {
+      key: 'qty',
+      header: 'In → Out',
+      width: 130,
+      align: 'right',
+      render: (b) => (
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+          {b.input_quantity ?? '—'} → {b.output_quantity ?? '—'} {b.unit}
+        </Text>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      width: 170,
+      render: (b) => (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          {statusIcon(b.status)}
+          <Text style={{ fontSize: 11, color: colors.textMute }} numberOfLines={1}>
+            {b.status.replace(/_/g, ' ')}
+          </Text>
+        </View>
+      ),
+    },
+    {
+      key: 'action',
+      header: 'Action',
+      width: 110,
+      align: 'right',
+      render: (b) => {
+        if (b.status === 'planned') {
+          return (
+            <TouchableOpacity
+              onPress={() =>
+                run(() =>
+                  updateProductionBatchStatus(activeOrgId, b.id, 'in_progress', {
+                    started_at: new Date().toISOString(),
+                  })
+                )
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`Start ${b.batch_code}`}
+            >
+              <Text style={linkBtnStyle}>Start</Text>
+            </TouchableOpacity>
+          );
+        }
+        if (b.status === 'in_progress') {
+          return (
+            <TouchableOpacity
+              onPress={() =>
+                run(() =>
+                  updateProductionBatchStatus(activeOrgId, b.id, 'completed', {
+                    completed_at: new Date().toISOString(),
+                  })
+                )
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`Complete ${b.batch_code}`}
+            >
+              <Text style={linkBtnStyle}>Complete</Text>
+            </TouchableOpacity>
+          );
+        }
+        return <Text style={{ fontSize: 10, color: colors.textMute }}>—</Text>;
+      },
+    },
+  ];
+
+  const laborColumns: DataTableColumn<LaborShift>[] = [
+    {
+      key: 'worker',
+      header: 'Worker',
+      render: (l) => (
+        <View>
+          <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }} numberOfLines={1}>
+            {l.worker_name}
+          </Text>
+          <Text style={{ fontSize: 10, color: colors.textMute, marginTop: 2 }} numberOfLines={1}>
+            {l.task} · {l.shift_date}
+            {l.role ? ` · ${l.role}` : ''}
+            {l.crew ? ` · ${l.crew}` : ''}
+          </Text>
+        </View>
+      ),
+    },
+    {
+      key: 'hours',
+      header: 'Hours',
+      width: 90,
+      align: 'right',
+      render: (l) => (
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+          {l.hours != null ? `${l.hours}h` : '—'}
+        </Text>
+      ),
+    },
+    {
+      key: 'cost',
+      header: 'Cost',
+      width: 130,
+      align: 'right',
+      render: (l) => (
+        <Text style={{ fontSize: 12, fontWeight: '700', color: colors.text }}>
+          {l.cost != null ? formatMoney(l.cost, market, { form: 'code' }) : '—'}
+        </Text>
+      ),
+    },
+  ];
 
   const lowStock = useMemo(
     () =>
@@ -456,50 +668,64 @@ export default function EnterpriseOperationsScreen() {
                 <Text style={[styles.groupLabel, { color: colors.textMute, marginTop: 16 }]}>
                   ORDERS ({bundle?.purchaseOrders.length ?? 0})
                 </Text>
-                {(bundle?.purchaseOrders ?? []).map((po: PurchaseOrder) => (
-                  <View key={po.id} style={styles.card}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.cardTitle, { color: colors.text }]}>
-                        {po.po_number} — {po.supplier_name}
-                      </Text>
-                      <Text style={[styles.cardMeta, { color: colors.textMute }]}>
-                        {po.status} · {po.currency} {po.total_cost?.toLocaleString() ?? '—'}
-                        {po.expected_at ? ` · due ${po.expected_at}` : ''}
-                      </Text>
+                {isDesktop ? (
+                  <EnterpriseDataTable
+                    columns={poColumns}
+                    rows={bundle?.purchaseOrders ?? []}
+                    rowKey={(po) => po.id}
+                    colors={colors}
+                    emptyMessage="No purchase orders yet."
+                    searchText={(po) =>
+                      `${po.po_number} ${po.supplier_name} ${po.status} ${po.notes ?? ''}`
+                    }
+                    searchPlaceholder="Filter orders…"
+                  />
+                ) : (
+                  (bundle?.purchaseOrders ?? []).map((po: PurchaseOrder) => (
+                    <View key={po.id} style={styles.card}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>
+                          {po.po_number} — {po.supplier_name}
+                        </Text>
+                        <Text style={[styles.cardMeta, { color: colors.textMute }]}>
+                          {po.status} · {po.currency} {po.total_cost?.toLocaleString() ?? '—'}
+                          {po.expected_at ? ` · due ${po.expected_at}` : ''}
+                        </Text>
+                      </View>
+                      <View style={styles.statusRow}>
+                        {statusIcon(po.status)}
+                        {po.status === 'draft' && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              run(() => updatePurchaseOrderStatus(activeOrgId, po.id, 'sent'))
+                            }
+                          >
+                            <Text style={[styles.linkBtn, { color: colors.primary }]}>Send</Text>
+                          </TouchableOpacity>
+                        )}
+                        {po.status === 'sent' && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              run(() => updatePurchaseOrderStatus(activeOrgId, po.id, 'approved'))
+                            }
+                          >
+                            <Text style={[styles.linkBtn, { color: colors.primary }]}>Approve</Text>
+                          </TouchableOpacity>
+                        )}
+                        {(po.status === 'approved' || po.status === 'partially_received') && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              run(() => updatePurchaseOrderStatus(activeOrgId, po.id, 'received'))
+                            }
+                          >
+                            <Text style={[styles.linkBtn, { color: colors.primary }]}>Receive</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     </View>
-                    <View style={styles.statusRow}>
-                      {statusIcon(po.status)}
-                      {po.status === 'draft' && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            run(() => updatePurchaseOrderStatus(activeOrgId, po.id, 'sent'))
-                          }
-                        >
-                          <Text style={[styles.linkBtn, { color: colors.primary }]}>Send</Text>
-                        </TouchableOpacity>
-                      )}
-                      {po.status === 'sent' && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            run(() => updatePurchaseOrderStatus(activeOrgId, po.id, 'approved'))
-                          }
-                        >
-                          <Text style={[styles.linkBtn, { color: colors.primary }]}>Approve</Text>
-                        </TouchableOpacity>
-                      )}
-                      {(po.status === 'approved' || po.status === 'partially_received') && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            run(() => updatePurchaseOrderStatus(activeOrgId, po.id, 'received'))
-                          }
-                        >
-                          <Text style={[styles.linkBtn, { color: colors.primary }]}>Receive</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                ))}
-                {(bundle?.purchaseOrders.length ?? 0) === 0 && (
+                  ))
+                )}
+                {(bundle?.purchaseOrders.length ?? 0) === 0 && !isDesktop && (
                   <Text style={[styles.emptyText, { color: colors.textMute }]}>
                     No purchase orders yet.
                   </Text>
@@ -567,50 +793,66 @@ export default function EnterpriseOperationsScreen() {
                 <Text style={[styles.groupLabel, { color: colors.textMute, marginTop: 16 }]}>
                   BATCHES ({bundle?.batches.length ?? 0})
                 </Text>
-                {(bundle?.batches ?? []).map((b: ProductionBatch) => (
-                  <View key={b.id} style={styles.card}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.cardTitle, { color: colors.text }]}>
-                        {b.batch_code} — {b.product_name}
-                      </Text>
-                      <Text style={[styles.cardMeta, { color: colors.textMute }]}>
-                        {b.status} · in {b.input_quantity ?? '—'} → out {b.output_quantity ?? '—'}{' '}
-                        {b.unit}
-                        {b.operator_name ? ` · ${b.operator_name}` : ''}
-                      </Text>
+                {isDesktop ? (
+                  <EnterpriseDataTable
+                    columns={batchColumns}
+                    rows={bundle?.batches ?? []}
+                    rowKey={(b) => b.id}
+                    colors={colors}
+                    emptyMessage="No production batches yet."
+                    searchText={(b) =>
+                      `${b.batch_code} ${b.product_name} ${b.status} ${b.operator_name ?? ''}`
+                    }
+                    searchPlaceholder="Filter batches…"
+                  />
+                ) : (
+                  (bundle?.batches ?? []).map((b: ProductionBatch) => (
+                    <View key={b.id} style={styles.card}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>
+                          {b.batch_code} — {b.product_name}
+                        </Text>
+                        <Text style={[styles.cardMeta, { color: colors.textMute }]}>
+                          {b.status} · in {b.input_quantity ?? '—'} → out {b.output_quantity ?? '—'}{' '}
+                          {b.unit}
+                          {b.operator_name ? ` · ${b.operator_name}` : ''}
+                        </Text>
+                      </View>
+                      <View style={styles.statusRow}>
+                        {statusIcon(b.status)}
+                        {b.status === 'planned' && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              run(() =>
+                                updateProductionBatchStatus(activeOrgId, b.id, 'in_progress', {
+                                  started_at: new Date().toISOString(),
+                                })
+                              )
+                            }
+                          >
+                            <Text style={[styles.linkBtn, { color: colors.primary }]}>Start</Text>
+                          </TouchableOpacity>
+                        )}
+                        {b.status === 'in_progress' && (
+                          <TouchableOpacity
+                            onPress={() =>
+                              run(() =>
+                                updateProductionBatchStatus(activeOrgId, b.id, 'completed', {
+                                  completed_at: new Date().toISOString(),
+                                })
+                              )
+                            }
+                          >
+                            <Text style={[styles.linkBtn, { color: colors.primary }]}>
+                              Complete
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     </View>
-                    <View style={styles.statusRow}>
-                      {statusIcon(b.status)}
-                      {b.status === 'planned' && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            run(() =>
-                              updateProductionBatchStatus(activeOrgId, b.id, 'in_progress', {
-                                started_at: new Date().toISOString(),
-                              })
-                            )
-                          }
-                        >
-                          <Text style={[styles.linkBtn, { color: colors.primary }]}>Start</Text>
-                        </TouchableOpacity>
-                      )}
-                      {b.status === 'in_progress' && (
-                        <TouchableOpacity
-                          onPress={() =>
-                            run(() =>
-                              updateProductionBatchStatus(activeOrgId, b.id, 'completed', {
-                                completed_at: new Date().toISOString(),
-                              })
-                            )
-                          }
-                        >
-                          <Text style={[styles.linkBtn, { color: colors.primary }]}>Complete</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
-                  </View>
-                ))}
-                {(bundle?.batches.length ?? 0) === 0 && (
+                  ))
+                )}
+                {(bundle?.batches.length ?? 0) === 0 && !isDesktop && (
                   <Text style={[styles.emptyText, { color: colors.textMute }]}>
                     No production batches yet.
                   </Text>
@@ -677,24 +919,36 @@ export default function EnterpriseOperationsScreen() {
                 <Text style={[styles.groupLabel, { color: colors.textMute, marginTop: 16 }]}>
                   SHIFTS ({bundle?.labor.length ?? 0})
                 </Text>
-                {(bundle?.labor ?? []).slice(0, 50).map((l) => (
-                  <View key={l.id} style={styles.card}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.cardTitle, { color: colors.text }]}>
-                        {l.worker_name}
-                      </Text>
-                      <Text style={[styles.cardMeta, { color: colors.textMute }]}>
-                        {l.task} · {l.shift_date}
-                        {l.hours != null ? ` · ${l.hours}h` : ''}
-                        {l.cost != null
-                          ? ` · ${formatMoney(l.cost, market, { form: 'code' })}`
-                          : ''}
-                        {l.crew ? ` · ${l.crew}` : ''}
-                      </Text>
+                {isDesktop ? (
+                  <EnterpriseDataTable
+                    columns={laborColumns}
+                    rows={(bundle?.labor ?? []).slice(0, 50)}
+                    rowKey={(l) => l.id}
+                    colors={colors}
+                    emptyMessage="No labor shifts logged."
+                    searchText={(l) => `${l.worker_name} ${l.task} ${l.role ?? ''} ${l.crew ?? ''}`}
+                    searchPlaceholder="Filter shifts…"
+                  />
+                ) : (
+                  (bundle?.labor ?? []).slice(0, 50).map((l) => (
+                    <View key={l.id} style={styles.card}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={[styles.cardTitle, { color: colors.text }]}>
+                          {l.worker_name}
+                        </Text>
+                        <Text style={[styles.cardMeta, { color: colors.textMute }]}>
+                          {l.task} · {l.shift_date}
+                          {l.hours != null ? ` · ${l.hours}h` : ''}
+                          {l.cost != null
+                            ? ` · ${formatMoney(l.cost, market, { form: 'code' })}`
+                            : ''}
+                          {l.crew ? ` · ${l.crew}` : ''}
+                        </Text>
+                      </View>
                     </View>
-                  </View>
-                ))}
-                {(bundle?.labor.length ?? 0) === 0 && (
+                  ))
+                )}
+                {(bundle?.labor.length ?? 0) === 0 && !isDesktop && (
                   <Text style={[styles.emptyText, { color: colors.textMute }]}>
                     No labor shifts logged.
                   </Text>
@@ -724,6 +978,8 @@ function makeStyles(colors: any) {
     subtitle: { fontSize: 12, marginTop: 1 },
     tabBar: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
+      rowGap: 6,
       gap: 8,
       padding: 12,
       borderBottomWidth: 1,

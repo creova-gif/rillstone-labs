@@ -39,7 +39,7 @@ const products = [
     icon: Store,
     title: 'CropStall',
     body: 'The marketplace. Verified lots and inputs listed by real cooperatives, settled through transparent mobile money.',
-    href: '/pricing',
+    href: '/cropstall',
     cta: 'For buyers',
   },
 ];
@@ -66,7 +66,7 @@ export default function HomePage() {
               payment — one platform from farm gate to export container.
             </p>
             <div className="hero-actions">
-              <Link href="/#farmers" className="btn btn-primary">Get the app</Link>
+              <Link href="/rillfield" className="btn btn-primary">Get the app</Link>
               <Link href="/farmmantle" className="btn btn-ghost">For cooperatives →</Link>
             </div>
             <p className="hero-note">

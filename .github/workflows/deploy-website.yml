@@ -37,6 +37,7 @@ jobs:
         working-directory: website
         env:
           SITE_BASE_PATH: /kilimo-ai
+          NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL || 'https://creova-gif.github.io/rillstone-labs' }}
         run: npm run build
 
       - uses: actions/upload-pages-artifact@v5

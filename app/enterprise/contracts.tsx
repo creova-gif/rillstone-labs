@@ -66,6 +66,7 @@ import {
   CombinedBankSettlementInstruction,
 } from '../../components/escrow/EscrowSettlementDispatchModal';
 import { formatMoney } from '../../lib/markets';
+import { canPerformEnterpriseAction } from '../../lib/enterprise/permissions';
 
 const STATE_CONFIG: Record<
   EscrowState,
@@ -144,6 +145,15 @@ export default function EnterpriseContractsScreen() {
   const disburseEscrowPayout = useEnterpriseStore((s) => s.disburseEscrowPayout);
   const disputeEscrowContract = useEnterpriseStore((s) => s.disputeEscrowContract);
   const createEscrowContract = useEnterpriseStore((s) => s.createEscrowContract);
+  const activeRole = useEnterpriseStore((s) => s.activeRole);
+
+  // Action-level gating: route access lets board_member view this pipeline,
+  // but state transitions are restricted to the contracting/treasury roles.
+  const canFund = canPerformEnterpriseAction(activeRole, 'fund_escrow');
+  const canVerify = canPerformEnterpriseAction(activeRole, 'verify_contract_delivery');
+  const canDispute = canPerformEnterpriseAction(activeRole, 'raise_dispute');
+  const canSettle = canPerformEnterpriseAction(activeRole, 'dispatch_settlement');
+  const canCreate = canPerformEnterpriseAction(activeRole, 'create_contract');
 
   // Filter state
   const [statusFilter, setStatusFilter] = useState<'all' | EscrowState>('all');
@@ -434,7 +444,7 @@ export default function EnterpriseContractsScreen() {
             >
               <ChevronLeft size={20} color={colors.text} />
             </TouchableOpacity>
-            <View>
+            <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={[styles.pageTitle, { color: colors.text }]}>
                 Forward Offtake Escrow Pipeline
               </Text>
@@ -446,13 +456,15 @@ export default function EnterpriseContractsScreen() {
 
           <View style={styles.topBarRight}>
             <SyncBadge />
-            <TouchableOpacity
-              style={[styles.createBtn, { backgroundColor: colors.primary }]}
-              onPress={() => setShowCreateModal(true)}
-            >
-              <Plus size={16} color={COLORS.bgDark} />
-              <Text style={styles.createBtnText}>Draft Forward Contract</Text>
-            </TouchableOpacity>
+            {canCreate && (
+              <TouchableOpacity
+                style={[styles.createBtn, { backgroundColor: colors.primary }]}
+                onPress={() => setShowCreateModal(true)}
+              >
+                <Plus size={16} color={COLORS.bgDark} />
+                <Text style={styles.createBtnText}>Draft Forward Contract</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
 
@@ -768,7 +780,7 @@ export default function EnterpriseContractsScreen() {
 
                     {/* Action Bar */}
                     <View style={styles.actionRow}>
-                      {c.state === 'DRAFT' && (
+                      {c.state === 'DRAFT' && canFund && (
                         <TouchableOpacity
                           style={[styles.primaryActionBtn, { backgroundColor: COLORS.info }]}
                           onPress={() => handleOpenFund(c)}
@@ -780,62 +792,73 @@ export default function EnterpriseContractsScreen() {
 
                       {(c.state === 'FUNDED' || c.state === 'IN_TRANSIT') && (
                         <>
-                          <TouchableOpacity
-                            style={[styles.primaryActionBtn, { backgroundColor: COLORS.teal[500] }]}
-                            onPress={() => handleOpenVerify(c)}
-                          >
-                            <Scale size={14} color={COLORS.bgDark} />
-                            <Text style={[styles.primaryActionBtnText, { color: COLORS.bgDark }]}>
-                              Confirm Delivery & Grade
-                            </Text>
-                          </TouchableOpacity>
-
-                          <TouchableOpacity
-                            style={[styles.secondaryActionBtn, { borderColor: COLORS.red[500] }]}
-                            onPress={() => handleOpenDispute(c)}
-                          >
-                            <AlertTriangle size={13} color={COLORS.red[500]} />
-                            <Text
-                              style={[styles.secondaryActionBtnText, { color: COLORS.red[500] }]}
+                          {canVerify && (
+                            <TouchableOpacity
+                              style={[
+                                styles.primaryActionBtn,
+                                { backgroundColor: COLORS.teal[500] },
+                              ]}
+                              onPress={() => handleOpenVerify(c)}
                             >
-                              Raise Dispute
-                            </Text>
-                          </TouchableOpacity>
+                              <Scale size={14} color={COLORS.bgDark} />
+                              <Text style={[styles.primaryActionBtnText, { color: COLORS.bgDark }]}>
+                                Confirm Delivery & Grade
+                              </Text>
+                            </TouchableOpacity>
+                          )}
+
+                          {canDispute && (
+                            <TouchableOpacity
+                              style={[styles.secondaryActionBtn, { borderColor: COLORS.red[500] }]}
+                              onPress={() => handleOpenDispute(c)}
+                            >
+                              <AlertTriangle size={13} color={COLORS.red[500]} />
+                              <Text
+                                style={[styles.secondaryActionBtnText, { color: COLORS.red[500] }]}
+                              >
+                                Raise Dispute
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </>
                       )}
 
                       {(c.state === 'DELIVERED' || c.state === 'INSPECTION_PASSED') && (
                         <>
-                          <TouchableOpacity
-                            style={[
-                              styles.primaryActionBtn,
-                              { backgroundColor: COLORS.brandPrimary },
-                            ]}
-                            onPress={() => handleOpenSettlementDispatch(c)}
-                            testID={`dispatch-settlement-btn-${c.contract_id}`}
-                          >
-                            <Zap size={14} color={COLORS.bgDark} />
-                            <Text
+                          {canSettle && (
+                            <TouchableOpacity
                               style={[
-                                styles.primaryActionBtnText,
-                                { color: COLORS.bgDark, fontWeight: '800' },
+                                styles.primaryActionBtn,
+                                { backgroundColor: COLORS.brandPrimary },
                               ]}
+                              onPress={() => handleOpenSettlementDispatch(c)}
+                              testID={`dispatch-settlement-btn-${c.contract_id}`}
                             >
-                              {t('generatePaymentInstruction')}
-                            </Text>
-                          </TouchableOpacity>
+                              <Zap size={14} color={COLORS.bgDark} />
+                              <Text
+                                style={[
+                                  styles.primaryActionBtnText,
+                                  { color: COLORS.bgDark, fontWeight: '800' },
+                                ]}
+                              >
+                                {t('generatePaymentInstruction')}
+                              </Text>
+                            </TouchableOpacity>
+                          )}
 
-                          <TouchableOpacity
-                            style={[styles.secondaryActionBtn, { borderColor: COLORS.red[500] }]}
-                            onPress={() => handleOpenDispute(c)}
-                          >
-                            <AlertTriangle size={13} color={COLORS.red[500]} />
-                            <Text
-                              style={[styles.secondaryActionBtnText, { color: COLORS.red[500] }]}
+                          {canDispute && (
+                            <TouchableOpacity
+                              style={[styles.secondaryActionBtn, { borderColor: COLORS.red[500] }]}
+                              onPress={() => handleOpenDispute(c)}
                             >
-                              Raise Dispute
-                            </Text>
-                          </TouchableOpacity>
+                              <AlertTriangle size={13} color={COLORS.red[500]} />
+                              <Text
+                                style={[styles.secondaryActionBtnText, { color: COLORS.red[500] }]}
+                              >
+                                Raise Dispute
+                              </Text>
+                            </TouchableOpacity>
+                          )}
                         </>
                       )}
 
@@ -1354,6 +1377,8 @@ const styles = StyleSheet.create({
   },
   topBar: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 8,
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -1364,6 +1389,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    flex: 1,
+    minWidth: 0,
   },
   backBtn: {
     width: 36,
@@ -1383,8 +1410,12 @@ const styles = StyleSheet.create({
   },
   topBarRight: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    rowGap: 6,
     alignItems: 'center',
     gap: 8,
+    flexShrink: 1,
   },
   createBtn: {
     flexDirection: 'row',

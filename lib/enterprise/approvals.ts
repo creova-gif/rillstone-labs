@@ -14,6 +14,8 @@
  */
 
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from '../supabase';
 import { resolveOrgUuid } from './deliverySync';
 import { useKilimoStore } from '../../store/useKilimoStore';
@@ -62,10 +64,23 @@ interface ApprovalsState {
   hydrated: boolean;
 }
 
-export const useApprovalsStore = create<ApprovalsState>(() => ({
-  approvals: [],
-  hydrated: false,
-}));
+export const useApprovalsStore = create<ApprovalsState>()(
+  persist(
+    () => ({
+      approvals: [],
+      hydrated: false,
+    }),
+    {
+      name: 'rillfield-approvals',
+      storage: createJSONStorage(() => AsyncStorage),
+      // Pending requests and decisions are offline-resilient UI truth —
+      // without persistence a reload wipes the queue in demo/offline
+      // sessions. `hydrated` stays session-scoped so screens still gate
+      // on a fresh server pull.
+      partialize: (state) => ({ approvals: state.approvals }),
+    }
+  )
+);
 
 function enqueueApprovalRetry(approvalId: string): void {
   const kilimo = useKilimoStore.getState();
@@ -282,13 +297,31 @@ export async function decideApproval(
   decision: 'approved' | 'declined',
   note?: string
 ): Promise<boolean> {
-  if (!supabase) return true;
   const a = useApprovalsStore
     .getState()
     .approvals.find((x) => x.id === approvalId || x.clientRef === approvalId);
   if (!a) return true;
 
   const decidedAt = new Date().toISOString();
+
+  // Local-only decision: no backend configured (demo/offline) or the org
+  // uuid can't be resolved — the store is UI truth, so resolve the row
+  // locally instead of silently no-op'ing.
+  const decideLocalOnly = () => {
+    const decidedLocal: Approval = {
+      ...a,
+      status: decision,
+      decidedAt,
+      decisionNote: note,
+    };
+    useApprovalsStore.setState((s) => ({
+      approvals: s.approvals.map((x) => (x.id === a.id ? decidedLocal : x)),
+    }));
+    applyApprovalOutcome(decidedLocal, decision);
+    return true;
+  };
+
+  if (!supabase) return decideLocalOnly();
   const orgUuid = a.organizationId ? await resolveOrgUuid(a.organizationId) : null;
   if (a.organizationId && !orgUuid) {
     enqueueApprovalRetry(a.id);
@@ -298,7 +331,7 @@ export async function decideApproval(
   // Never pushed: insert the row already decided so the audit trail exists
   // server-side (decisions are immutable — no pending-then-decide window).
   if (!a.pushed) {
-    if (!orgUuid) return true; // no server context — local-only decision
+    if (!orgUuid) return decideLocalOnly();
     const { id: serverId, error } = await insertApprovalRow(a, orgUuid, {
       status: decision,
       decided_at: decidedAt,
