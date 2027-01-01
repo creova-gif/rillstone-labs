@@ -2,7 +2,7 @@
 
 Master-directive tracker for taking the Kilimo platform (farmer app + ERP + marketing site) to release readiness. Updated each work cycle; evidence-linked, no completion claims without verification.
 
-Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
+Last updated: 2027-01-01 · Active branch: `feat/erp-shell-boundary` (PR #226)
 
 ---
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
 |---|---|---|---|
 | Farmer mobile app (RillField) | `app/` (Expo RN, adaptive) | Expo Router, Zustand, Supabase | In production use; core flows verified |
 | Enterprise ERP (FarmMantle) | `app/enterprise/` inside same Expo app | RN Web + `components/enterprise/` | Milestone 1+2 shipped on PR #226 |
-| Marketing website | `website/` | Next.js | Exists; audit pending |
+| Marketing website | `website/` | Next.js | Audited; IA/SEO gaps fixed on PR #226; claims verified against code |
 | IoT ingest | `supabase/functions/iot-ingest`, `lib/hardware/scaleDriver.ts` | Edge function + scale driver | Boundary exists; hardware path needs device verification |
 | Paper Design brand kit | Paper MCP | — | Audit pending (see §6) |
 
@@ -34,7 +34,7 @@ Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
 | ERP ops workflows (operations.tsx POs/batches/shifts, lots registry writes, payout dispatch) | Demo-store backed; writes require Supabase | **Needs Supabase env config** — not a code defect |
 | Approvals persistence | Fixed on PR #226 (AsyncStorage) | — |
 | Offline decision path | Fixed on PR #226 (local decide) | — |
-| Marketing website (`website/`) | Not yet audited against directive §10 | Next cycle |
+| Marketing website (`website/`) | First pass done: added `/cropstall` product page, nav/footer IA fix, hero CTA fix, sitemap/robots/OG metadata. Remaining: OG image, FAQ, `metadataBase` domain finalization, possible `basePath` vs repo-name mismatch (`/kilimo-ai` vs `rillstone-labs`) | Domain + deploy verification |
 | IoT scale hardware path | `scaleDriver.ts` + iot-ingest exist; no physical device verification | Needs hardware/Supabase |
 | Paper Design brand kit | Not yet audited via Paper MCP | Next cycle |
 | `PRODUCT_COMPLETION_TRACKER.md` | This file | — |
@@ -45,7 +45,7 @@ Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
 - RNW `TextInput` needs `minWidth: 0` for `flex:1` — fixed in shared factory; new inputs must follow.
 - Expo notifications web warnings are pre-existing noise.
 - Dependabot PRs open: #227 (hono 5 major), #228 (sentry), #229, #230 (typescript 7 major) — majors need review before merge.
-- `website/` deploy workflow exists (`deploy-website.yml`); production deploy status unverified this cycle.
+- `website/` deploy workflow exists (`deploy-website.yml`); `SITE_BASE_PATH=/kilimo-ai` but repo is `rillstone-labs` — GitHub Pages project sites serve at `/<repo-name>/`, so the basePath may 404 assets unless Pages is configured differently. Verify before relying on deploy.
 
 ## 5. Release gates status (directive §15)
 
@@ -59,7 +59,7 @@ Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
 | Brand | PARTIAL | DESIGN.md + tokens exist (`#2E6B3C` primary); Paper kit audit pending |
 | Design system | PARTIAL | Tokens + ERP theme profile; component extraction not formalized |
 | Paper Design | NOT STARTED | Audit pending |
-| Marketing | NOT STARTED | `website/` exists, unaudited |
+| Marketing | PARTIAL | Site audited; 3-product IA completed, SEO basics added; OG image + FAQ pending |
 | Security | PARTIAL | RLS + role gates verified; secrets handling not re-audited this cycle |
 | Quality | VERIFIED | 869 tests, tsc, lint, export all green |
 | Performance | NOT ASSESSED | No perf budget work yet |
@@ -73,7 +73,7 @@ Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
 
 1. **PR #226 review** — human review of ERP boundary (14 commits). Do not merge without approval.
 2. **Paper Design brand-kit audit** (Paper MCP) → reconcile with `DESIGN.md` tokens.
-3. **Marketing website audit** (`website/` Next.js) against directive §10 — positioning, pages, SEO, honest claims.
+3. ~~Marketing website audit~~ — first pass done on PR #226 (see §3). Follow-ups: OG image, FAQ, domain/basePath verification.
 4. **Supabase config** — unblock ERP ops writes (user action: provide env/credentials).
 5. **Impeccable/Unslop passes** on ERP + website surfaces (skills installed).
 6. **Repo professionalization sweep** — `.env.example`, PR/issue templates, SECURITY/CHANGELOG currency.
@@ -83,3 +83,4 @@ Last updated: 2026-12-27 · Active branch: `feat/erp-shell-boundary` (PR #226)
 ## 7. Session log
 
 - 2026-12-26/27: ERP shell boundary, role gating, dense tables, filters, theme/type separation, bulk approvals, approvals persistence — all on PR #226, verified live + Jest.
+- 2026-01-01: Marketing website audit + fixes on PR #226 — new `/cropstall` page, nav relabel (Lenders→Pricing, +Marketplace), hero "Get the app" now routes to /rillfield, footer product links, `sitemap.ts`/`robots.ts` (env-driven SITE_URL), layout openGraph/twitter/metadataBase, per-tier pricing CTAs, deploy workflow passes `NEXT_PUBLIC_SITE_URL`. Verified: `tsc` clean, `next build` 17 static routes incl. sitemap.xml + robots.txt. Claims cross-checked against code: CropStall = `app/soko/` marketplace (real), PawaPay orchestrator real, MFANO labeling policy consistent.

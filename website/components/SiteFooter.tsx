@@ -20,7 +20,8 @@ export default function SiteFooter() {
             <h4>Product</h4>
             <Link href="/rillfield">RillField</Link>
             <Link href="/farmmantle">FarmMantle</Link>
-            <Link href="/pricing">CropStall &amp; pricing</Link>
+            <Link href="/cropstall">CropStall</Link>
+            <Link href="/pricing">Pricing &amp; beta</Link>
             <Link href="/about">Trust &amp; data</Link>
           </div>
           <div>

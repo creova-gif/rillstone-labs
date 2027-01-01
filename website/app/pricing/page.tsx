@@ -22,6 +22,7 @@ const tiers = [
       'RillBadge identity',
     ],
     cta: 'Get early access',
+    href: '/contact',
     featured: false,
   },
   {
@@ -38,6 +39,7 @@ const tiers = [
       'Role-based dashboards',
     ],
     cta: 'Talk to us',
+    href: '/contact',
     featured: true,
     badge: 'BETA',
   },
@@ -52,7 +54,8 @@ const tiers = [
       'No listing fees',
       'Payouts via mobile money',
     ],
-    cta: 'List your first lot',
+    cta: 'Browse CropStall',
+    href: '/cropstall',
     featured: false,
   },
 ];
@@ -88,7 +91,7 @@ export default function PricingPage() {
                   <ul>
                     {t.features.map((f) => <li key={f}>{f}</li>)}
                   </ul>
-                  <Link href="/contact" className={`btn ${t.featured ? 'btn-primary' : 'btn-ghost'}`}>
+                  <Link href={t.href} className={`btn ${t.featured ? 'btn-primary' : 'btn-ghost'}`}>
                     {t.cta}
                   </Link>
                 </div>

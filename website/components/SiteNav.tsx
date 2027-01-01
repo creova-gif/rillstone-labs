@@ -7,8 +7,8 @@ import BrandMark from './BrandMark';
 const links = [
   { href: '/#farmers', label: 'Farmers' },
   { href: '/farmmantle', label: 'Cooperatives' },
-  { href: '/pricing', label: 'Lenders' },
-  { href: '/#field-network', label: 'Field network' },
+  { href: '/cropstall', label: 'Marketplace' },
+  { href: '/pricing', label: 'Pricing' },
 ];
 
 export default function SiteNav() {
