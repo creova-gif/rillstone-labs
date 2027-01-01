@@ -1,6 +1,6 @@
 # Changelog
 
-All notable, verified engineering changes to **Kilimo AI** (`creova-solutions/kilimo-ai`) are documented in this file.
+All notable, verified engineering changes to **Kilimo AI** (`creova-gif/rillstone-labs`) are documented in this file.
 
 ## [0.5.0] - 2026-11-28 (Branch: `enterprise-erp-dev`, merged to `dev` via PR #115)
 

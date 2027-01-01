@@ -6,7 +6,7 @@ colors:
   primary: "#2E6B3C"
   primary-bright: "#3A8D52"
   charcoal: "#080A08"
-  cream-warm: "#FAF7F0"
+  cream-warm: "#F5F3EE"
   ivory: "#FCFBF7"
   text-dark: "#1A211C"
   sage-gray: "#65786C"
@@ -19,7 +19,7 @@ colors:
 
 ## Color System
 - **Deep Forest Green** (`#2E6B3C` / `#3A8D52`): Reflects agriculture, growth, and premium tech. Used for primary CTAs, accent nodes, and highlights.
-- **Ivory & Cream** (`#FCFBF7` / `#FAF7F0`): Background colors for Light Mode to establish an editorial, warm feeling.
+- **Ivory & Cream** (`#FCFBF7` / `#F5F3EE`): Background colors for Light Mode to establish an editorial, warm feeling.
 - **Matte Charcoal** (`#080A08`): Deep near-black background for Dark Mode, ensuring high contrast while avoiding absolute blacks.
 - **Sage Slate & Sage Gray** (`#92A396` / `#65786C`): Calm, natural green-grays for secondary text and borders.
 
