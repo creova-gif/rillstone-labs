@@ -7,7 +7,7 @@
 **An AI-native, offline-first agricultural operating system and cooperative ERP for East Africa (Tanzania & Kenya) — combining smallholder field management, verified input procurement, parametric drought insurance, EUDR-compliant commodity escrow, and Swahili voice/RAG agronomy in one universal application.**
 
 ![Status](https://img.shields.io/badge/status-active_development-yellow)
-![Tests](https://img.shields.io/badge/tests-80_suites_%7C_827_passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-84_suites_%7C_854_passing-brightgreen)
 ![Formal Verification](https://img.shields.io/badge/TLA%2B-KilimoSupplyEscrow_verified-blue)
 ![Platform](https://img.shields.io/badge/platform-Expo_%2F_React_Native_%2F_Web-0a3d18)
 ![License](https://img.shields.io/badge/license-proprietary-red)

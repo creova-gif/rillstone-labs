@@ -70,7 +70,7 @@ describe('Input Supplier Orchestrator & WhatsApp PO Dispatcher', () => {
       collectionPoint: 'Nakuru Town Depot Station A',
     });
 
-    expect(po.poNumber).toMatch(/^PO-KE-2026-\d{4}$/);
+    expect(po.poNumber).toMatch(new RegExp(`^PO-KE-${new Date().getFullYear()}-\\d{4}$`));
     expect(po.lines.length).toBe(2);
     expect(po.totalAmount).toBe(5 * 620 + 2 * 4800);
     expect(po.status).toBe('DRAFT');

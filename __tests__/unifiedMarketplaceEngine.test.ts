@@ -66,7 +66,7 @@ describe('Unified Agricultural Marketplace Engine', () => {
       orderWeightKg: 4000,
     });
 
-    expect(order.orderNumber).toMatch(/^ORD-TRADE-2026-\d{4}$/);
+    expect(order.orderNumber).toMatch(new RegExp(`^ORD-TRADE-${new Date().getFullYear()}-\\d{4}$`));
     expect(order.quantity).toBe(4000);
     expect(order.totalAmount).toBe(4000 * 800);
     expect(order.status).toBe('CONTRACT_EXECUTED');

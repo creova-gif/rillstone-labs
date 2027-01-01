@@ -135,7 +135,7 @@ describe('Kilimo AI Verification Skill Harness (control-kilimo)', () => {
       });
 
       const ordersAfterPlace = useFarmDataStore.getState().orders;
-      expect(ordersAfterPlace[0].poNumber).toMatch(/^PO-TZ-2026-\d{4}$/);
+      expect(ordersAfterPlace[0].poNumber).toMatch(new RegExp(`^PO-TZ-${new Date().getFullYear()}-\\d{4}$`));
       expect(ordersAfterPlace[0].pickupVerificationCode).toMatch(/^\d{6}$/);
       expect(ordersAfterPlace[0].status).toBe('placed');
 
